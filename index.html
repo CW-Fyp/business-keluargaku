@@ -26,6 +26,8 @@
   #panel header{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:18px}
   #panel p{font-size:14px;line-height:1.45;opacity:.9} #panel h4{margin:14px 0 6px}
   .baris{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#ffffff14;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:14px}
+  .troli{background:#0b2b30;border:2px solid #ffd166;border-radius:12px;padding:8px;margin-top:8px;font-size:14px}
+  .troli>b{display:block;margin-bottom:6px} .kira{display:flex;align-items:center;gap:6px} .kira button{padding:4px 10px} .bayar{position:sticky;bottom:0;width:100%;margin-top:8px}
   .baris small{display:block;opacity:.75} button:disabled{opacity:.4;cursor:default}
   body.dalam .dunia{display:none!important}
   #lapis{position:fixed;inset:0;z-index:6;background:#06181bcc;display:flex;align-items:center;justify-content:center;padding:8px;touch-action:none}
@@ -616,8 +618,8 @@ const gerak = [];                                     // NPC dan kereta yang ber
 const jobs = [];
 for (const [w,x,z] of [['Worker',-60,12],['Suit',-25,20],['Casual_2',-12,4],['Farmer',-25,-20],['Suit',63,12],['Worker',99,4],['Casual_2',63,-29],['Farmer',-72,4],['Suit',99,43],['Worker',-40,-23]])
   jobs.push(model(`watak/${w}.gltf`, x,z, {tinggi:2.5}).then(o => pejalan.push({o, laluan:[], tunggu:Math.random()*4, laju:2.6})));
-async function penunggang(motor, watak){           // duduk atas motor; depan motor = -z
-  const g = await muatModel(`watak/${watak}.gltf`), o = salin(g.scene), t = {};
+async function penunggang(motor, fail){           // duduk atas motor; depan motor = -z
+  const g = await muatModel(fail), o = salin(g.scene), t = {};
   o.scale.multiplyScalar(2.3/ukur(o).y); o.rotation.y = Math.PI; o.getObjectByName('Pistol')?.removeFromParent(); motor.add(o);
   o.traverse(m => { if (m.isBone) t[m.name.replace(/[._]/g,'')] = m; if (m.isMesh){ m.castShadow = true; m.frustumCulled = false; } });
   const a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion(), w = new THREE.Quaternion(), arahDunia = new THREE.Quaternion();
@@ -647,7 +649,7 @@ async function penunggang(motor, watak){           // duduk atas motor; depan mo
 for (const [z,v,min,max,jenis] of [[6.9,7,-160,200,['Car','Motorcycle','Car','Car']], [9.1,-7,-160,200,['Car','Car','Motorcycle','Car']],
   [-33,6,62,166,['Car','Motorcycle']], [-31,-6,62,166,['Car']], [41,-6,62,166,['Motorcycle','Car']]])
   jenis.forEach((f,i) => jobs.push(model(`kereta/${f}.glb`, min+(max-min)*(i+.3)/jenis.length, z,
-    {lebar:f==='Car'?4.6:2.7, ry:(f==='Car'?1:-1)*Math.sign(v)*Math.PI/2}).then(o => { gerak.push({o, v, min, max}); if (f!=='Car') return penunggang(o, ['Casual_2','Worker','Suit'][i%3]); })));
+    {lebar:f==='Car'?4.6:2.7, ry:(f==='Car'?1:-1)*Math.sign(v)*Math.PI/2}).then(o => { gerak.push({o, v, min, max}); if (f!=='Car') return penunggang(o, `watak/${['Casual_2','Worker','Suit'][i%3]}.gltf`); })));
 jobs.push( model('kereta/Motorcycle.glb', 3.6,1.6, {lebar:2.1, ry:.8}),
   model('watak/Farmer.gltf', 9,1.1, {tinggi:2.5}),
   model('dapur/Table.glb', -.2,-4.6, {lebar:1.4}), model('dapur/Chair.glb', 1.4,-4.6, {tinggi:1, ry:-1.6}),
@@ -712,6 +714,24 @@ function lukisPanduan(t){
 function pergi(x,z){
   if (!pemain || lapis.buka) return;
   laluan = peta.cari(pemain.position.x, pemain.position.z, x, z); ikut = true;
+  let jauh = 0, a = pemain.position.x, b = pemain.position.z;
+  for (const [c,d] of laluan){ jauh += Math.hypot(c-a,d-b); a = c; b = d; }
+  if (jauh>30) naik(true); else if (jauh<8) naik(false);      // perjalanan jauh: naik motor
+}
+let motorku = null, menunggang = false;
+function naik(ya){
+  menunggang = ya && !!motorku;
+  if (motorku) motorku.visible = menunggang;
+  if (pemain) pemain.visible = !menunggang;
+}
+function ikutMotor(){
+  if (!menunggang) return;
+  if (!laluan.length || document.body.classList.contains('dalam')) return naik(false);
+  motorku.position.copy(pemain.position); motorku.rotation.y = pemain.rotation.y+Math.PI;    // depan motor = -z
+}
+async function sediaMotor(nama){
+  const m = await model('kereta/Motorcycle.glb', 0,0, {lebar:2.7});
+  await penunggang(m, watakFail); label(m, nama, '#ffd166'); m.visible = false; motorku = m;
 }
 
 // ---------- cerita, mini game dan ganjaran ----------
@@ -735,7 +755,13 @@ kedai.onKerja = async kid => {
   if (kid==='sapu'){ await sekali('c_sapu',[['Ayah','Habuk setahun ni. Sapu dulu sampai licin, baru orang nak duduk makan.']]); bintang = await lapis.sapu(nama); }
   else if (kid==='dinding'){ await sekali('c_dinding',[['Zeti','Paku kena ketuk betul-betul. Jangan kena jari pula!']]); bintang = await main3d('dinding'); }
   else if (kid==='lampu'){ await sekali('c_lampu',[['Ayah','Dulu lampu kedai ni paling terang satu Keladan.']]); bintang = await main3d('lampu'); }
-  else { await sekali('c_'+kid,[['Ibu', kid==='meja'?'Cantik meja baru ni. Susun elok-elok ya.':'Bahan cukup untuk nasi lemak. Simpan baik-baik.']]); bintang = 3; }
+  else if (kid==='meja'){ await sekali('c_meja',[['Ibu','Cantik meja baru ni. Susun elok-elok ya.']]); bintang = 3; }
+  else {                                              // belajar masak: mesti siapkan sepinggan betul-betul
+    await lapis.cerita([['Ibu','Bahan dah cukup. Sekarang Ibu ajar masak nasi lemak.'],['Ibu','Masak nasi, potong cili lalu tumis jadi sambal, potong timun, susun atas pinggan, hantar. Ikut kotak yang berkelip.']]);
+    kedai.keluar(); orbit.enabled = false; document.body.classList.add('dalam');
+    let h; try { h = await dapur.mula(watakFail, {latih:true, ajar:true}); } finally { orbit.enabled = true; document.body.classList.remove('dalam'); }
+    masuk('ibu'); bintang = h.bintang;
+  }
   if (bintang){
     simpan.siap[kid] = bintang;
     if (habis) perlu.forEach(n => simpan.barang[n]--);
@@ -897,6 +923,7 @@ document.querySelectorAll('#mula [data-w]').forEach(b => b.onclick = async () =>
   watakFail = b.dataset.w==='Perempuan' ? 'watak/Zati.glb' : 'watak/Casual_Hoodie.gltf';
   pemain = await model(watakFail, 1,2.5, {tinggi:2.6});
   label(pemain, nama, '#ffd166');
+  sediaMotor(nama).catch(e => console.error(e));
   document.querySelector('#mula').hidden = true; ikut = true;
   await sekali('intro',[['Ayah','Nak... Ayah dah tak larat nak urus kedai. Kuncinya Ayah serahkan pada awak.'],
     [nama,'Saya akan hidupkan balik Air Tangan Ibu, Ayah.'],
@@ -934,16 +961,18 @@ const jam = new THREE.Clock(), depan = new THREE.Vector3(), beza = new THREE.Vec
 function langkah(dt){
   const p = pemain.position;
   camera.getWorldDirection(depan); depan.y=0; depan.normalize();
+  const laju = menunggang ? 24 : 10;
   const maju = (tekan.KeyW||tekan.ArrowUp?1:0)-(tekan.KeyS||tekan.ArrowDown?1:0);
   const sisi = (tekan.KeyD||tekan.ArrowRight?1:0)-(tekan.KeyA||tekan.ArrowLeft?1:0);
   const dx = depan.x*maju - depan.z*sisi, dz = depan.z*maju + depan.x*sisi, p0x = p.x, p0z = p.z;
   if (dx||dz){                                        // papan kekunci
-    laluan = []; ikut = true;
+    laluan = []; ikut = true; naik(false);
     const n = Math.hypot(dx,dz), j = 10*dt, ux = dx/n*j, uz = dz/n*j;
     if (peta.boleh(p.x+ux,p.z+uz)){ p.x+=ux; p.z+=uz; } else if (peta.boleh(p.x+ux,p.z)) p.x+=ux; else if (peta.boleh(p.x,p.z+uz)) p.z+=uz;
     pusing(pemain, Math.atan2(dx,dz), dt);
     p.y = Math.abs(p.z-JAMBATAN)<4.2 ? tinggiJambatan(p.x) : 0;
-  } else if (laluan.length) susur(pemain, laluan, 10*dt, dt);
+  } else if (laluan.length) susur(pemain, laluan, laju*dt, dt);
+  ikutMotor();
   pemain.main(p.x!==p0x || p.z!==p0z ? 'Run' : 'Idle');
 }
 let kiraan = 0, masaKira = 0, tahapJimat = 0, lamaTunggu = 0;
@@ -1007,5 +1036,5 @@ if ('serviceWorker' in navigator && location.hostname!=='localhost') navigator.s
 const pasang = document.querySelector('#pasang'), terpasang = matchMedia('(display-mode:standalone), (display-mode:fullscreen)').matches || navigator.standalone;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); pasang.hidden = false; pasang.onclick = () => { e.prompt(); pasang.hidden = true; }; });
 document.querySelector('#iosPetua').hidden = terpasang || !/iPhone|iPad/.test(navigator.userAgent);
-window.uji = {misiKini, kerja3d, dapur, pancing, gerak, lapis, pejalan, get laluan(){return laluan}, pergi, masuk, kedai, get pemain(){return pemain}, orbit, camera, renderer};
+window.uji = {misiKini, get menunggang(){return menunggang}, kerja3d, dapur, pancing, gerak, lapis, pejalan, get laluan(){return laluan}, pergi, masuk, kedai, get pemain(){return pemain}, orbit, camera, renderer};
 </script>

@@ -160,7 +160,7 @@ export function buatDapur({renderer, model, kedai}){
       if (i<0) return sebut('Tak sama dengan pesanan mana-mana.');
       const p = data.pesanan.splice(i,1)[0], tip = Math.ceil(p.baki/TAHAN*4), dapat = p.r.harga+tip;
       data.hidang++; data.rc += dapat; if (!data.latih){ simpan.rc += dapat; }
-      pergiPulang(p.orang); data.tangan = null; data.kotor.push(6);
+      pergiPulang(p.orang); data.tangan = null; data.kotor.push(6); if (data.ajar) data.baki = Math.min(data.baki, 2.5);
       sebut(`${p.r.nama} dihantar! +RC ${dapat} (tip ${tip})`);
     } else if (s.jenis==='sinki' && !data.sinki) return sebut('Tak ada pinggan kotor.');
     letakRupa(s); pegangRupa(); if (!data.latih) kedai.kemas();
@@ -185,7 +185,7 @@ export function buatDapur({renderer, model, kedai}){
 
   function pergiPulang(o){ o.userData.tuju = new THREE.Vector3(12,0,o.position.z); o.userData.balik = true; }
   function pesananBaru(){
-    const boleh = RESIPI.filter(r => data.latih || (r.perlu.every(n => bil(n)>0) && (data.tahap>1 || r.harga<12 || r.perlu.includes('ikan'))));
+    const boleh = (data.ajar ? RESIPI.slice(0,1) : RESIPI).filter(r => data.latih || (r.perlu.every(n => bil(n)>0) && (data.tahap>1 || r.harga<12 || r.perlu.includes('ikan'))));
     if (!boleh.length) return false;
     const orang = pelanggan.find(o => !o.userData.sibuk); if (!orang) return true;
     orang.userData = {sibuk:true}; orang.visible = true; orang.position.set(12,0,0);
@@ -231,7 +231,7 @@ export function buatDapur({renderer, model, kedai}){
 
   function bingkai(dt){
     data.baki -= dt; data.seterus -= dt;
-    if (data.seterus<0 && data.pesanan.length<3){ data.seterus = 16; if (!pesananBaru() && !data.pesanan.length) return habis('Stok habis!'); }
+    if (data.seterus<0 && data.pesanan.length<(data.ajar?1:3) && !(data.ajar&&data.hidang)){ data.seterus = 16; if (!pesananBaru() && !data.pesanan.length) return habis('Stok habis!'); }
     if ((data.nota -= dt) < 0) nota.hidden = true;
     for (let i=data.pesanan.length-1;i>=0;i--){ const p = data.pesanan[i]; p.baki -= data.latih ? 0 : dt; if (p.baki<=0){ pergiPulang(p.orang); data.pesanan.splice(i,1); sebut('Pelanggan balik, tunggu lama sangat.'); } }
     // tukang masak
@@ -290,7 +290,7 @@ export function buatDapur({renderer, model, kedai}){
 
   function habis(sebab){
     if (!data) return;
-    const d = data, bintang = d.hidang>=6 ? 3 : d.hidang>=4 ? 2 : d.hidang>=1 ? 1 : 0;
+    const d = data, bintang = d.ajar ? (d.hidang?3:0) : d.hidang>=6 ? 3 : d.hidang>=4 ? 2 : d.hidang>=1 ? 1 : 0;
     data = null; sasaran = null; hud.hidden = true; scene.remove(d.dipegang);
     for (const s of stesen){ s.isi = null; s.t = 0; s.rupa.clear(); }
     if (!d.latih) kedai.kemas();
@@ -308,7 +308,7 @@ export function buatDapur({renderer, model, kedai}){
       const j = 16.5*Math.max(1, 2/camera.aspect);
       camera.position.set(.3, j*.82, j*.57); camera.lookAt(.3,.1,-.1); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     },
-    async mula(fail, {latih=false}={}){
+    async mula(fail, {latih=false, ajar=false}={}){
       if (!chef){
         // pelanggan guna watak yang dah dimuatkan masa mula, jadi tak perlu muat turun lagi
         const semua = await Promise.all([fail,'watak/Suit.gltf','watak/Wanita.glb','watak/Farmer.gltf','watak/Worker.gltf'].map((f,i) => model(f, i?12:0, i?0:1.6, {tinggi:2.4, ibu:scene})));
@@ -317,7 +317,7 @@ export function buatDapur({renderer, model, kedai}){
       pelanggan.forEach(o => { o.visible = false; o.userData = {}; });
       chef.position.set(0,0,1.8); chef.rotation.y = 0;
       paparan(); hud.hidden = false; nota.hidden = true;
-      data = {latih, tahap:simpan.tahap, baki:MASA, seterus:1.5, pesanan:[], tangan:null, bersih:4, kotor:[], sinki:0, hidang:0, rc:0, jalan:[], tiba:true, ikan:[], nota:0, dipegang:new THREE.Group()};
+      data = {latih, ajar, tahap:simpan.tahap, baki:MASA, seterus:1.5, pesanan:[], tangan:null, bersih:4, kotor:[], sinki:0, hidang:0, rc:0, jalan:[], tiba:true, ikan:[], nota:0, dipegang:new THREE.Group()};
       scene.add(data.dipegang); api.saiz();
       return new Promise(r => selesai = r);
     },

@@ -17,7 +17,7 @@ const SEMUA = {...Object.fromEntries(Object.values(KEDAI).flatMap(k => (k.barang
 export const KERJA = [               // [id, nama, bahan diperlukan, bahan habis guna]
   ['sapu','Bersihkan habuk',['penyapu'],false], ['dinding','Baiki dinding',['papan','paku','cat'],true],
   ['lampu','Pasang lampu',['mentol'],true], ['meja','Cukupkan meja',['meja','kerusi'],false],
-  ['bahan','Bahan nasi lemak',['beras','santan','telur','bilis','cili','timun','kacang'],false]];
+  ['bahan','Belajar masak nasi lemak',['beras','santan','telur','bilis','cili','timun','kacang'],false]];
 const WARNA = {beras:0xf4f1e6, santan:0xe8f4ff, telur:0xe9c9a0, ayam:0xf2b8a0, bilis:0xb9c2c9, cili:0xd8402f, timun:0x4fa043, kacang:0xb98a5a,
   penyapu:0xc99a35, paku:0x8a8f94, papan:0x9a6437, cat:0x2d7fc1, paip:0x6b7680, mentol:0xfff1b0, umpan:0x8a5530, udang:0xf4a27d, joran:0xc9a85a, bakul:0xa8823f};
 
@@ -103,6 +103,17 @@ export function buatKedai({model, rcEl}){
   const DAPUR = ['beras','santan','telur','ayam','cili','timun'];          // bahan masak, boleh dihantar terus
   const habis = () => DAPUR.filter(n => !simpan.barang[n] && !simpan.sajian?.[n]);
   const kosStok = () => habis().reduce((j,n) => j+KEDAI.paklong.barang.find(b => b[0]===n)[2], 0);
+  let troli = {};                                           // id barang -> kuantiti, belum dibayar
+  const hargaDi = n => KEDAI[id].barang.find(b => b[0]===n)[2];
+  const jumlah = () => Object.entries(troli).reduce((j,[n,q]) => j+hargaDi(n)*q, 0);
+  function lukisTroli(){
+    const isi = Object.entries(troli);
+    if (!isi.length) return '<div class="troli"><b>🛒 Troli kosong</b><small>Tekan + untuk masukkan barang.</small></div>';
+    return `<div class="troli"><b>🛒 Troli</b>`+isi.map(([n,q]) =>
+      `<div class="baris"><span>${SEMUA[n]}<small>RC ${hargaDi(n)*q}</small></span><span class="kira"><button data-kurang="${n}">−</button><b>${Number(q)}</b><button data-tambah="${n}">+</button><button data-buang="${n}">✕</button></span></div>`).join('')
+      +`${jumlah()>simpan.rc?'<small>Duit tak cukup, kurangkan barang.</small>':''}</div>`
+      +`<button class="bayar" data-bayar="1" ${jumlah()>simpan.rc?'disabled':''}>🛒 ${isi.reduce((j,[,q]) => j+q, 0)} barang · Bayar RC ${jumlah()}</button>`;
+  }
   function lukisPanel(){
     const k = KEDAI[id];
     let isi = `<header><b>${k.nama}</b><b>RC ${Number(simpan.rc)||0}</b><button id="keluar">Keluar</button></header>`;
@@ -119,7 +130,7 @@ export function buatKedai({model, rcEl}){
       isi += '<h4>Stor</h4>'+(stoknya.length ? stoknya.map(([n,j]) => `<div class="baris"><span>${SEMUA[n]}</span><b>×${Number(j)||0}</b></div>`).join('') : '<p>Kosong. Beli barang di Legenda.</p>');
     } else {
       isi += `<p>"${k.ayat}"</p>`+k.barang.map(([n,nama,harga]) =>
-        `<div class="baris"><span>${nama}<small>RC ${harga}${simpan.barang[n]?' · ada '+simpan.barang[n]:''}</small></span><button data-b="${n}" data-h="${harga}" ${harga>simpan.rc?'disabled':''}>Beli</button></div>`).join('');
+        `<div class="baris"><span>${nama}<small>RC ${harga}${simpan.barang[n]?' · ada '+Number(simpan.barang[n]):''}</small></span><button data-tambah="${n}">+ Troli</button></div>`).join('')+lukisTroli();
       if (id==='ahseng'){
         isi += `<button data-mancing="1">🎣 Pergi memancing</button><h4>Peti ikan · ${Number(simpan.poin)||0} poin</h4>`;
         const peti = simpan.peti??[];
@@ -129,7 +140,7 @@ export function buatKedai({model, rcEl}){
     }
     const skrol = panel.scrollTop; panel.innerHTML = isi; panel.scrollTop = skrol;
     const t = api.petunjuk?.();                                   // sorot butang yang patut ditekan
-    if (t?.id===id) panel.querySelector(t.b ? `[data-b="${t.b}"]` : t.k ? `[data-k="${t.k}"],[data-beli="${t.k}"]` : t.masak ? '[data-masak="buka"]' : null)?.classList.add('ini');
+    if (t?.id===id) panel.querySelector(t.b ? `[data-tambah="${t.b}"]` : t.k ? `[data-k="${t.k}"],[data-beli="${t.k}"]` : t.masak ? '[data-masak="buka"]' : null)?.classList.add('ini');
   }
   function bina(){
     if (bilik) scene.remove(bilik);
@@ -138,7 +149,13 @@ export function buatKedai({model, rcEl}){
   }
   panel.addEventListener('click', e => {
     if (e.target.id==='keluar') return api.keluar();
-    const {b,h,k,mancing,masak,jual,pergi,beli,stok:pesan} = e.target.dataset;
+    const {k,mancing,masak,jual,pergi,beli,tambah,kurang,buang,bayar,stok:pesan} = e.target.dataset;
+    if (tambah){ troli[tambah] = (troli[tambah]||0)+1; return lukisPanel(); }
+    if (kurang){ if (--troli[kurang]<1) delete troli[kurang]; return lukisPanel(); }
+    if (buang){ delete troli[buang]; return lukisPanel(); }
+    if (bayar){ if (!jumlah() || jumlah()>simpan.rc) return; simpan.rc -= jumlah();
+      for (const [n,q] of Object.entries(troli)) simpan.barang[n] = (simpan.barang[n]||0)+q;
+      troli = {}; return api.kemas(); }
     if (pesan){ if (simpan.rc<kosStok()) return; simpan.rc -= kosStok(); habis().forEach(n => simpan.barang[n] = 1); return api.kemas(); }
     if (beli) return api.onBeliBuat?.(beli);
     if (pergi) return api.onPergi?.();
@@ -147,8 +164,6 @@ export function buatKedai({model, rcEl}){
       dijual.forEach(f => simpan.rc += nilaiIkan(f).rc); tulis(); return lukisPanel(); }
     if (k) return api.onKerja?.(k);
     if (mancing) return api.onMancing?.();
-    if (!b || simpan.rc < +h) return;
-    simpan.rc -= +h; simpan.barang[b] = (simpan.barang[b]||0)+1; tulis(); lukisPanel();
   });
 
   const api = {
@@ -157,7 +172,7 @@ export function buatKedai({model, rcEl}){
     nama: k => KEDAI[k].nama,
     simpan,
     kemas(){ tulis(); if (id){ bina(); lukisPanel(); } },     // selepas ganjaran
-    masuk(k){ id = k; bina(); lukisPanel(); panel.hidden = false; panel.scrollTop = 0; this.saiz(); },
+    masuk(k){ troli = {}; id = k; bina(); lukisPanel(); panel.hidden = false; panel.scrollTop = 0; this.saiz(); },
     keluar(){ id = null; panel.hidden = true; this.onKeluar?.(); },
     saiz(){                                             // bilik di kiri panel
       camera.aspect = innerWidth/innerHeight;
