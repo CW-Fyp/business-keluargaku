@@ -92,11 +92,11 @@ export function buatDapur({renderer, model, kedai}){
   hidang.rupa.position.y = 1.14;
 
   // ---- label terapung (boleh diketik) ----
-  let atas, bawah, nota;
+  let atas, bawah, nota, arahan;
   function paparan(){
     hud.replaceChildren();
     const el = (kelas, teks) => { const e = document.createElement('div'); e.className = kelas; e.textContent = teks||''; hud.append(e); return e; };
-    atas = el('pesanan'); bawah = el('skor'); nota = el('nota');
+    atas = el('pesanan'); bawah = el('skor'); nota = el('nota'); arahan = el('nota petunjuk');
     for (const s of stesen){ const b = document.createElement('button'); b.className = 'label'; b.onclick = () => pergi(s);
       const t = document.createElement('span'), bar = document.createElement('i'); b.append(t,bar); hud.append(b); s.label = {b,t,bar}; }
     const k = document.createElement('button'); k.className = 'tutupDapur'; k.textContent = 'Tutup kedai'; k.onclick = () => habis(); hud.append(k);
@@ -193,11 +193,47 @@ export function buatDapur({renderer, model, kedai}){
     return true;
   }
 
+  // ---- petunjuk: stesen mana patut diketik sekarang ----
+  const RANTAI = {nasi:['beras','nasi'], sambal:['cili','cilip','sambal'], timunp:['timun','timunp'], telurg:['telur','telurg'], ayamg:['ayam','ayamp','ayamg'], ikanb:['ikan','ikanp','ikanb']};
+  function petunjuk(){
+    const p = data.pesanan[0], h = data.tangan, cari = f => stesen.find(f);
+    const kosong = j => cari(s => s.jenis===j && !s.isi);
+    const hangus = cari(s => s.isi==='hangus');
+    if (h==='hangus') return [cari(s => s.jenis==='sampah'),'Buang yang hangus'];
+    if (hangus && !h) return [hangus,'Angkat yang hangus'];
+    if (!p) return [null,'Tunggu pelanggan datang…'];
+    if (typeof h==='string'){
+      if (POTONG[h]) return [kosong('papan'),'Letak atas papan untuk potong'];
+      const j = Object.keys(MASAK).find(k => MASAK[k][h]);
+      if (j) return [kosong(j), j==='periuk'?'Masukkan dalam periuk':j==='bara'?'Letak atas bara':'Masukkan dalam kuali'];
+      const meja = cari(s => s.jenis==='letak' && s.isi?.pinggan);
+      return meja ? [meja,'Letak atas pinggan'] : [cari(s => s.jenis==='pinggan'),'Letak dalam pinggan'];
+    }
+    if (h?.pinggan){
+      if (p.r.isi.every(n => h.isi.includes(n))) return [cari(s => s.jenis==='hidang'),'Siap! Hantar ke pelanggan'];
+      const sedia = cari(s => (MASAK[s.jenis] || s.jenis==='papan') && IKON[s.isi] && p.r.isi.includes(s.isi) && !h.isi.includes(s.isi));
+      return sedia ? [sedia,`Angkat ${NAMA[sedia.isi]}`] : [kosong('letak'),'Letak pinggan atas meja dulu'];
+    }
+    const meja = cari(s => s.jenis==='letak' && s.isi?.pinggan), dalamPinggan = meja?.isi.isi ?? [];
+    for (const n of p.r.isi){                            // mulakan dulu bahan yang belum dibuat
+      if (dalamPinggan.includes(n)) continue;
+      const s = cari(s => RANTAI[n].includes(s.isi));
+      if (!s) return [cari(t => t.bahan===RANTAI[n][0]), `Ambil ${NAMA[RANTAI[n][0]]} untuk ${p.r.nama}`];
+      if (s.jenis==='papan' && POTONG[s.isi]) return [s,'Tunggu sampai habis dipotong'];
+      if (s.jenis==='papan' && !IKON[s.isi]) return [s,'Ambil yang dah dipotong'];
+    }
+    const siap = cari(s => s.jenis==='papan' && IKON[s.isi] && p.r.isi.includes(s.isi));
+    if (meja && siap) return [siap,`Ambil ${NAMA[siap.isi]}`];
+    const masak = cari(s => MASAK[s.jenis] && IKON[s.isi] && p.r.isi.includes(s.isi));
+    if (meja) return masak || p.r.isi.every(n => dalamPinggan.includes(n)) ? [meja,'Angkat pinggan'] : [null,'Tunggu masak…'];
+    return data.bersih ? [cari(s => s.jenis==='pinggan'),'Ambil pinggan'] : [cari(s => s.jenis==='sinki'),'Basuh pinggan di sinki'];
+  }
+
   function bingkai(dt){
     data.baki -= dt; data.seterus -= dt;
     if (data.seterus<0 && data.pesanan.length<3){ data.seterus = 16; if (!pesananBaru() && !data.pesanan.length) return habis('Stok habis!'); }
     if ((data.nota -= dt) < 0) nota.hidden = true;
-    for (let i=data.pesanan.length-1;i>=0;i--){ const p = data.pesanan[i]; p.baki -= dt; if (p.baki<=0){ pergiPulang(p.orang); data.pesanan.splice(i,1); sebut('Pelanggan balik, tunggu lama sangat.'); } }
+    for (let i=data.pesanan.length-1;i>=0;i--){ const p = data.pesanan[i]; p.baki -= data.latih ? 0 : dt; if (p.baki<=0){ pergiPulang(p.orang); data.pesanan.splice(i,1); sebut('Pelanggan balik, tunggu lama sangat.'); } }
     // tukang masak
     let jalan = false;
     if (data.jalan.length){
@@ -239,6 +275,9 @@ export function buatDapur({renderer, model, kedai}){
       if (d>.05){ o.position.x += dx/d*l; o.position.z += dz/d*l; o.rotation.y = Math.atan2(dx,dz); o.main('Walk'); }
       else { o.rotation.y = -Math.PI/2; o.main('Idle'); if (o.userData.balik){ o.userData.sibuk = false; o.visible = false; } }
     }
+    const [sasar, ayat] = petunjuk();
+    for (const s of stesen){ s.label.b.classList.toggle('ini', s===sasar); if (s===sasar){ s.label.b.hidden = false; if (!s.label.t.textContent) s.label.t.textContent = 'Meja'; } }
+    if (arahan.textContent!=='➤ '+ayat) arahan.textContent = '➤ '+ayat;
     // kad pesanan dan skor
     const kunci = data.pesanan.map(p => p.r.nama+Math.ceil(p.baki)).join();
     if (kunci!==data.kunci){ data.kunci = kunci;

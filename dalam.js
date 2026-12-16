@@ -104,7 +104,9 @@ export function buatKedai({model, rcEl}){
     const k = KEDAI[id];
     let isi = `<header><b>${k.nama}</b><b>RC ${Number(simpan.rc)||0}</b><button id="keluar">Keluar</button></header>`;
     if (id==='ibu'){
-      isi += '<p>Ayah: "Kemas dulu kedai ni, baru kita boleh buka."</p><h4>Senarai kerja</h4>'+KERJA.map(([kid,t,perlu]) => {
+      const m = api.petunjuk?.();
+      if (m) isi += `<p><b>➤ ${m.teks.replace('masuk Air Tangan Ibu, ','')}</b><br><small>Barang dalam bilik tu hiasan. Tekan butang dalam senarai ni.</small></p>`+(m.id!=='ibu'?'<button class="ini" data-pergi="1">Tunjuk jalan</button>':'');
+      isi += '<h4>Senarai kerja</h4>'+KERJA.map(([kid,t,perlu]) => {
         const kurang = perlu.filter(n => !simpan.barang[n]), siap = simpan.siap[kid];
         return `<div class="baris"><span>${siap?'✅':'⬜'} ${t}<small>${siap?'Siap '+'★'.repeat(siap):kurang.length?'Perlu: '+kurang.map(n=>SEMUA[n]).join(', '):'Bahan cukup'}</small></span>${!siap&&!kurang.length?`<button data-k="${kid}">Buat</button>`:''}</div>`; }).join('');
       const stoknya = Object.entries(simpan.barang).filter(([n,j]) => j>0 && SEMUA[n]);
@@ -122,6 +124,8 @@ export function buatKedai({model, rcEl}){
       }
     }
     const skrol = panel.scrollTop; panel.innerHTML = isi; panel.scrollTop = skrol;
+    const t = api.petunjuk?.();                                   // sorot butang yang patut ditekan
+    if (t?.id===id) panel.querySelector(t.b ? `[data-b="${t.b}"]` : t.k ? `[data-k="${t.k}"]` : t.masak ? '[data-masak="buka"]' : null)?.classList.add('ini');
   }
   function bina(){
     if (bilik) scene.remove(bilik);
@@ -130,7 +134,8 @@ export function buatKedai({model, rcEl}){
   }
   panel.addEventListener('click', e => {
     if (e.target.id==='keluar') return api.keluar();
-    const {b,h,k,mancing,masak,jual} = e.target.dataset;
+    const {b,h,k,mancing,masak,jual,pergi} = e.target.dataset;
+    if (pergi) return api.onPergi?.();
     if (masak) return api.onMasak?.(masak==='latih');
     if (jual){ const dijual = jual==='semua' ? simpan.peti.splice(0) : simpan.peti.splice(+jual,1);
       dijual.forEach(f => simpan.rc += nilaiIkan(f).rc); tulis(); return lukisPanel(); }

@@ -1,10 +1,20 @@
 <!doctype html>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b2b30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Keluargaku">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ikon/180.png">
 <title>Bisnes Keluargaku</title>
 <style>
-  body{margin:0;overflow:hidden;background:#7fb347;font-family:system-ui,sans-serif;color:#fff;touch-action:none;user-select:none}
+  html{height:100%;background:#0b2b30}
+  body{margin:0;height:100%;overflow:hidden;background:#0b2b30;font-family:system-ui,sans-serif;color:#fff;touch-action:none;user-select:none}
   canvas{display:block}
+  :root{--kiri:max(10px,env(safe-area-inset-left));--kanan:max(10px,env(safe-area-inset-right));--bawah:max(10px,env(safe-area-inset-bottom))}
+  body>canvas{position:fixed;left:0;top:0;width:100vw!important;height:100vh!important;height:100dvh!important}
   .kad{position:fixed;background:#12343be6;border:2px solid #ffffff40;border-radius:14px;padding:8px 14px;box-shadow:0 4px 0 #0004}
   b{color:#ffd166}
   button{font:600 15px system-ui;border:0;border-radius:12px;padding:10px 16px;background:#ffd166;color:#3a2600;box-shadow:0 4px 0 #a9791c;cursor:pointer}
@@ -53,28 +63,45 @@
   .buku{transform:translate(-50%,-50%);width:min(430px,86vw);overflow:auto;align-items:stretch;font-size:13px}
   .polaroid img{width:min(360px,60vw);max-height:55vh;object-fit:cover} .polaroid b{color:#222}
   #senarai{position:fixed;right:10px;bottom:64px;display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:70vh;overflow:auto;background:#12343bf2;border-radius:14px;padding:10px}
+  #misi{max-width:min(260px,30vw);cursor:pointer} #misi b,#misi small{display:block} #misi small:empty{display:none}
+  #langkah{color:#ffd166;font-weight:700;line-height:1.3}
+  #cakap{left:50%;top:10px;transform:translateX(-50%);width:min(340px,38vw);text-align:center;z-index:2}
+  #cakap p{margin:2px 0 6px;font-size:13px;line-height:1.35}
+  #cakap #tutupCakap{position:absolute;right:4px;top:4px;padding:2px 8px;background:#ffffff30;color:#fff;box-shadow:none}
+  .ini{animation:ini .7s infinite alternate;outline:3px solid #fff;outline-offset:1px} @keyframes ini{to{outline-color:#ff7a3d;filter:brightness(1.25)}}
+  #nama{font:600 18px system-ui;text-align:center;border-radius:12px;border:2px solid #ffd166;background:#fff;color:#222;padding:9px 12px;width:min(280px,70vw);user-select:text}
+  #tunggu{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#0b2b30}
+  #panel{padding-right:var(--kanan)!important}
+  #hud .bawah{right:var(--kanan)!important;bottom:var(--bawah)!important} #hud .kiri{left:var(--kiri)!important}
+  #dapur .pesanan{left:var(--kiri)!important} #dapur .tutupDapur{right:var(--kanan)!important}
+  #dapur .nota{bottom:82px!important} #dapur .nota.petunjuk{bottom:46px!important;background:#fff;color:#12343b}
+  #senarai{right:var(--kanan)!important}
   @media (max-width:640px), (max-height:500px){ #petua{display:none} .kad{padding:5px 10px;font-size:13px} button{padding:7px 12px;font-size:13px} }
-  @media (max-height:500px){ #mula{gap:9px} #mula h1{font-size:30px} #cakap{bottom:8px!important} }
+  @media (max-height:500px){ #mula{gap:9px} #mula h1{font-size:30px} #mula p{font-size:13px} }
   #pusing{position:fixed;inset:0;z-index:9;background:#0b2b30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
   #pusing span{font-size:64px}
   @media (orientation:portrait) and (pointer:coarse){ #pusing{display:flex} }
 </style>
-<div class="kad dunia" style="top:10px;left:10px"><b>Kampung Keladan</b><br><small id="tempat">Misi: Baiki Air Tangan Ibu</small><br><small id="masaHantar"></small></div>
-<div class="kad" style="top:10px;right:10px"><b id="rc">RC 250</b> &nbsp;<span id="tahap">Tahap 1</span></div>
-<div id="alat" class="dunia" style="position:fixed;right:10px;bottom:10px;display:flex;gap:8px">
+<div class="kad dunia" id="misi" style="top:10px;left:var(--kiri)"><b id="tempat">Kampung Keladan</b><small id="langkah"></small><small id="masaHantar"></small></div>
+<div class="kad" style="top:10px;right:var(--kanan)"><b id="rc">RC 250</b> &nbsp;<span id="tahap">Tahap 1</span></div>
+<div id="alat" class="dunia" style="position:fixed;right:var(--kanan);bottom:var(--bawah);display:flex;gap:8px">
   <button id="masuk" hidden></button>
   <button id="peta">Pergi ke…</button>
   <button id="cari">Cari saya</button><button id="masa">Malam</button>
 </div>
-<div class="kad dunia" id="petua" style="left:10px;bottom:10px;max-width:46vw"><small>Ketik tanah atau tekan Pergi ke… dan ikut titik kuning.</small></div>
-<div class="kad dunia" id="cakap" hidden style="left:50%;bottom:70px;transform:translateX(-50%);width:min(420px,84vw);text-align:center"></div>
+<div class="kad dunia" id="petua" style="left:var(--kiri);bottom:var(--bawah);max-width:40vw"><small>Ketik tanah atau tekan Pergi ke… dan ikut titik kuning.</small></div>
+<div class="kad dunia" id="cakap" hidden><button id="tutupCakap" aria-label="Tutup">✕</button><b></b><p></p><button id="buatCakap"></button></div>
+<div id="tunggu" hidden><b>Memuatkan…</b><button>⌂ Balik ke kampung</button></div>
 <div id="senarai" class="dunia" hidden></div>
 <aside id="panel" hidden></aside>
 <div id="pusing"><span>📱↻</span><b>Pusingkan telefon awak</b><small>Game ni dimainkan secara landscape.</small></div>
 <div id="mula">
   <h1>Bisnes Keluargaku</h1>
   <p>Ayah sakit. Kedai makan keluarga dah lama terbengkalai. Sekarang giliran awak hidupkan semula.</p>
-  <div style="display:flex;gap:14px"><button data-w="Zahir">Main sebagai Zahir</button><button data-w="Zati">Main sebagai Zati</button></div>
+  <input id="nama" maxlength="14" placeholder="Taip nama awak" autocomplete="off">
+  <div style="display:flex;gap:14px"><button data-w="Lelaki">Main sebagai lelaki</button><button data-w="Perempuan">Main sebagai perempuan</button></div>
+  <button id="pasang" class="kedua" hidden>⬇ Pasang game</button>
+  <small id="iosPetua" hidden>iPhone/iPad: tekan butang Share di Safari, pilih “Add to Home Screen”.</small>
   <small id="muat">Sedang membina kampung…</small>
 </div>
 <script type="importmap">{"imports":{
@@ -94,11 +121,13 @@ import {buatDapur} from './dapur.js';
 import {KERJA} from './dalam.js';
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+const telefon = matchMedia('(pointer:coarse)').matches;
+renderer.setPixelRatio(Math.min(devicePixelRatio, telefon?1.3:1.75));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
+renderer.domElement.addEventListener('webglcontextlost', () => location.reload());   // iPhone kehabisan memori; simpanan kekal
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bd3ee);
@@ -112,7 +141,7 @@ orbit.enableDamping = true; orbit.screenSpacePanning = false;
 
 const hemi = new THREE.HemisphereLight(0xe4f6ff, 0x5f8438, 1.5); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0cf, 2.3);
-sun.castShadow = true; sun.shadow.mapSize.set(2048,2048);
+sun.castShadow = true; sun.shadow.mapSize.setScalar(telefon?1024:2048);
 Object.assign(sun.shadow.camera,{left:-55,right:55,top:55,bottom:-55,far:200});
 sun.shadow.normalBias = .04; scene.add(sun, sun.target);
 
@@ -638,7 +667,7 @@ let depanPintu = null, watakFail;
 const btnMasuk = document.querySelector('#masuk');
 function masuk(id){ laluan = []; pemain?.main('Idle'); kedai.masuk(id); orbit.enabled = false; document.body.classList.add('dalam'); }
 kedai.onKeluar = () => { orbit.enabled = true; document.body.classList.remove('dalam'); };
-btnMasuk.onclick = () => { if (!depanPintu) return; if (depanPintu==='surau') tolongAtuk(); else if (depanPintu==='hantar') mulaHantar(); else masuk(depanPintu); };
+btnMasuk.onclick = () => { if (depanPintu) buatTindakan(depanPintu); };
 // hanya binaan dan batang pokok yang menghalang; jalan raya paling murah, jadi laluan ikut jalan
 const bangunan = halang.filter(r => { const w=r[2]-r[0], d=r[3]-r[1]; return w<20 && d<20 && !(w<=6.5 && d>14); });
 const pokokSel = new Set(batang.map(p => Math.round(p[0])+','+Math.round(p[1])));
@@ -746,6 +775,45 @@ const pancing = buatPancing({renderer, model, bahanAir:air, pokok:[kelapa, rimbu
 
 const dapur = buatDapur({renderer, model, kedai});
 
+// ---------- petunjuk: apa nak buat seterusnya ----------
+const DIJUAL = {penyapu:['zeti',8],paku:['zeti',6],papan:['zeti',25],cat:['zeti',30],mentol:['zeti',7],meja:['aisyah',40],kerusi:['aisyah',15],
+  beras:['paklong',14],santan:['paklong',4],telur:['paklong',12],bilis:['paklong',8],cili:['paklong',6],timun:['paklong',3],kacang:['paklong',5]};
+function misiKini(){
+  const kerja = KERJA.find(([k]) => !simpan.siap[k]);
+  if (!kerja) return {teks:'Kedai dah siap! Masuk Air Tangan Ibu, buka kedai.', id:'ibu', masak:true};
+  const [k, tajuk, perlu] = kerja, kurang = perlu.find(n => !simpan.barang[n]);
+  if (!kurang) return {teks:`${tajuk}: masuk Air Tangan Ibu, tekan Buat.`, id:'ibu', k};
+  const [kedaiNya, harga] = DIJUAL[kurang];
+  if (simpan.rc<harga) return {teks:'Duit tak cukup. Tolong Atuk di surau.', id:'surau'};
+  return {teks:`Beli ${kurang} di ${kedai.nama(kedaiNya)} (RC ${harga}).`, id:kedaiNya, b:kurang};
+}
+kedai.petunjuk = misiKini;
+kedai.onPergi = () => { const m = misiKini(); kedai.keluar(); pergi(...PINTU[m.id]); };
+let misiLama;
+function tunjukMisi(){
+  const m = misiKini(), dekat = depanPintu===m.id;
+  const teks = '➤ '+m.teks+(dekat?'':' (ketik sini)');
+  if (teks!==misiLama) document.querySelector('#langkah').textContent = misiLama = teks;
+  btnMasuk.classList.toggle('ini', dekat);
+}
+document.querySelector('#misi').onclick = () => pergi(...PINTU[misiKini().id]);
+const TINDAKAN = {Ibu:'hantar', Atuk:'surau', 'Pak Long':'paklong', Zeti:'zeti', Aisyah:'aisyah', 'Ah Seng':'ahseng'};
+const cakap = document.querySelector('#cakap'), buatCakap = document.querySelector('#buatCakap');
+let cakapNama = null, ditutup = null;
+function buatTindakan(id){ if (id==='surau') tolongAtuk(); else if (id==='hantar') mulaHantar(); else masuk(id); }
+function cakapNPC(){
+  const dekat = npc.find(n => n.o.position.distanceTo(pemain.position) < 4.5);
+  if (dekat) dekat.o.rotation.y = Math.atan2(pemain.position.x-dekat.o.position.x, pemain.position.z-dekat.o.position.z);
+  if (!dekat) ditutup = null;
+  cakap.hidden = !dekat || ditutup===dekat.nama || !senarai.hidden;
+  if (!cakap.hidden && TINDAKAN[dekat.nama]===depanPintu) btnMasuk.hidden = true;     // butang dah ada dalam dialog
+  if (!dekat || cakapNama===dekat.nama) return;
+  cakapNama = dekat.nama; const id = TINDAKAN[dekat.nama];
+  cakap.querySelector('b').textContent = dekat.nama; cakap.querySelector('p').textContent = dekat.ayat;
+  buatCakap.textContent = LABEL[id] ?? 'Masuk kedai'; buatCakap.onclick = () => { ditutup = dekat.nama; buatTindakan(id); };
+}
+document.querySelector('#tutupCakap').onclick = () => ditutup = cakapNama;
+
 // menu "Pergi ke"
 const TEMPAT = [['Air Tangan Ibu',0,0],['Rumah keluarga',-11,-1],['Ibu (hantar nasi)',...PINTU.hantar],['Surau (tolong Atuk)',14,-11.5],['Masjid Keladan',-48,-7],['Umpan Ah Seng',...PINTU.ahseng],
   ['Pasar Pak Long',...PINTU.paklong],['Hardware Zeti',...PINTU.zeti],['Perabot Aisyah',...PINTU.aisyah],['Taman Legenda',114,26]];
@@ -785,17 +853,26 @@ function gerakPejalan(dt){
   }
 }
 
-document.querySelectorAll('#mula button').forEach(b => b.onclick = async () => {
-  if (matchMedia('(pointer:coarse)').matches)       // Android: skrin penuh dan kunci landscape
+const isiNama = document.querySelector('#nama');
+isiNama.value = kedai.simpan.nama ?? '';
+document.querySelectorAll('#mula [data-w]').forEach(b => b.onclick = async () => {
+  const nama = isiNama.value.trim().slice(0,14);
+  if (!nama){ isiNama.focus(); document.querySelector('#muat').textContent = 'Taip nama awak dulu.'; return; }
+  isiNama.blur();
+  if (telefon)                                        // Android: skrin penuh dan kunci landscape
     document.documentElement.requestFullscreen?.().then(() => screen.orientation.lock?.('landscape')).catch(() => {});
-  document.querySelector('#muat').textContent = 'Memanggil '+b.dataset.w+'…';
-  watakFail = b.dataset.w==='Zati' ? 'watak/Zati.glb' : 'watak/Casual_Hoodie.gltf';
+  document.querySelectorAll('#mula [data-w]').forEach(x => x.disabled = true);
+  document.querySelector('#muat').textContent = 'Memanggil '+nama+'…';
+  kedai.simpan.nama = nama; kedai.kemas();
+  watakFail = b.dataset.w==='Perempuan' ? 'watak/Zati.glb' : 'watak/Casual_Hoodie.gltf';
   pemain = await model(watakFail, 1,2.5, {tinggi:2.6});
-  label(pemain, b.dataset.w, '#ffd166');
+  label(pemain, nama, '#ffd166');
   document.querySelector('#mula').hidden = true; ikut = true;
   await sekali('intro',[['Ayah','Nak... Ayah dah tak larat nak urus kedai. Kuncinya Ayah serahkan pada awak.'],
-    [b.dataset.w,'Saya akan hidupkan balik Air Tangan Ibu, Ayah.'],
-    ['Ayah','Beli barang kat Legenda, kemas kedai. Kalau duit kurang: tolong Atuk, hantar nasi Ibu, atau memancing kat jeti Ah Seng.']]);
+    [nama,'Saya akan hidupkan balik Air Tangan Ibu, Ayah.'],
+    ['Ayah','Ni penyapu lama Ayah. Mula dengan sapu kedai dulu.'],
+    ['Petunjuk','Ikut arahan kuning di penjuru kiri atas. Ketik arahan tu, awak akan jalan sendiri ke sana.']]);
+  if (!simpan.siap.sapu && !simpan.barang.penyapu){ simpan.barang.penyapu = 1; kedai.kemas(); }
 });
 
 // ketik untuk berjalan, seret untuk lihat
@@ -822,6 +899,7 @@ document.querySelector('#masa').onclick = e => {
   menyala.forEach(b => { b.emissive.set(malam?0xffc45e:0x000000); b.emissiveIntensity = .9; });
 };
 
+document.querySelector('#tunggu button').onclick = () => location.reload();
 const jam = new THREE.Clock(), depan = new THREE.Vector3(), beza = new THREE.Vector3();
 function langkah(dt){
   const p = pemain.position;
@@ -838,8 +916,22 @@ function langkah(dt){
   } else if (laluan.length) susur(pemain, laluan, 6.5*dt, dt);
   pemain.main(p.x!==p0x || p.z!==p0z ? 'Run' : 'Idle');
 }
+let kiraan = 0, masaKira = 0, tahapJimat = 0, lamaTunggu = 0;
+function jimat(sebenar){                              // kalau tersekat-sekat, turunkan mutu secara automatik
+  if (document.hidden || sebenar>.5) return;
+  kiraan++; masaKira += sebenar;
+  if (masaKira<4) return;
+  if (kiraan/masaKira<28 && tahapJimat<2){
+    if (++tahapJimat===1) renderer.setPixelRatio(1); else { sun.castShadow = false; }
+    renderer.setSize(innerWidth,innerHeight);
+  }
+  kiraan = masaKira = 0;
+}
 function lukis(){
-  const dt = Math.min(jam.getDelta(), .05);
+  const sebenar = jam.getDelta(), dt = Math.min(sebenar, .05);
+  jimat(sebenar);
+  const kosong = document.body.classList.contains('dalam') && !kedai.buka && !pancing.aktif && !dapur.aktif && !lapis.buka;
+  lamaTunggu = kosong ? lamaTunggu+sebenar : 0; document.querySelector('#tunggu').hidden = lamaTunggu<.6;
   air.uniforms.t.value += dt;
   kawanan.forEach(k => k(air.uniforms.t.value));
   mixers.forEach(m => m.update(dt));
@@ -861,12 +953,9 @@ function lukis(){
     if (!lapis.buka){ langkah(dt); semakHantar(dt); }
     depanPintu = Object.keys(PINTU).find(k => Math.hypot(pemain.position.x-PINTU[k][0], pemain.position.z-PINTU[k][1]) < 4.5) ?? null;
     btnMasuk.hidden = !depanPintu; if (depanPintu) btnMasuk.textContent = LABEL[depanPintu] ?? 'Masuk '+kedai.nama(depanPintu);
-    const dekat = npc.find(n => n.o.position.distanceTo(pemain.position) < 4.5), kotak = document.querySelector('#cakap');
-    if (dekat){ dekat.o.rotation.y = Math.atan2(pemain.position.x-dekat.o.position.x, pemain.position.z-dekat.o.position.z);
-      kotak.innerHTML = `<b>${dekat.nama}</b><br>${dekat.ayat}`; }
-    kotak.hidden = !dekat;
+    cakapNPC(); tunjukMisi();
     if (ikut){ beza.copy(pemain.position).sub(orbit.target).setY(0).multiplyScalar(Math.min(1,4*dt)); orbit.target.add(beza); camera.position.add(beza); }
-    document.querySelector('#tempat').textContent = pemain.position.x > sungaiX(pemain.position.z) ? 'Kini di bandar Legenda' : 'Misi: Baiki Air Tangan Ibu';
+    document.querySelector('#tempat').textContent = pemain.position.x > sungaiX(pemain.position.z) ? 'Bandar Legenda' : 'Kampung Keladan';
   }
   orbit.update();
   // hadkan seretan supaya hujung dunia tak pernah nampak
@@ -883,5 +972,9 @@ const hasil = await Promise.allSettled(jobs);
 hasil.filter(r => r.status==='rejected').forEach(r => console.error(r.reason));
 document.querySelector('#muat').textContent = 'Kampung Keladan dah sedia';
 window.siap = hasil.filter(r => r.status==='fulfilled').length + '/' + hasil.length;
-window.uji = {dapur, pancing, gerak, lapis, pejalan, get laluan(){return laluan}, pergi, masuk, kedai, get pemain(){return pemain}, orbit, camera, renderer};
+if ('serviceWorker' in navigator && location.hostname!=='localhost') navigator.serviceWorker.register('sw.js');
+const pasang = document.querySelector('#pasang'), terpasang = matchMedia('(display-mode:standalone), (display-mode:fullscreen)').matches || navigator.standalone;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); pasang.hidden = false; pasang.onclick = () => { e.prompt(); pasang.hidden = true; }; });
+document.querySelector('#iosPetua').hidden = terpasang || !/iPhone|iPad/.test(navigator.userAgent);
+window.uji = {misiKini, dapur, pancing, gerak, lapis, pejalan, get laluan(){return laluan}, pergi, masuk, kedai, get pemain(){return pemain}, orbit, camera, renderer};
 </script>
