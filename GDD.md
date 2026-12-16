@@ -48,6 +48,45 @@ Seorang anak muda baru habis degree (keputusan sederhana) balik menghidupkan bis
 ## Rutin NPC
 Pagi keluar rumah kampung ke bandar (jalan kaki, basikal atau kenderaan), petang/malam balik.
 
+## Cerita (disahkan)
+- Watak utama: **Zahir** (lelaki) atau **Zati** (perempuan).
+- Kampung **Keladan**, bandar **Legenda**, kedai makan **Air Tangan Ibu**.
+- Ayah masih hidup, sakit di rumah, dan mengajar pemain cara urus kedai (tutorial).
+- Motivasi: rasa tanggungjawab meneruskan bisnes keluarga.
+- Tiada pesaing atau watak jahat. Suasana positif.
+- Tiada pengakhiran. Bila RC 1,000,000 dan tahap 30: buka cawangan di Legenda, urus dua cawangan.
+- Cerita diselang-seli dengan mini game; ada babak pendek sebelum mini game.
+
+### Keluarga (side quest)
+| Watak | Peranan |
+|---|---|
+| Ayah | Tutorial |
+| Ibu | Ajar resipi dan penyediaan bahan |
+| Atuk | Bersihkan surau, sediakan jamuan |
+| Adik-beradik | Tolong kerja rumah dan hantar pesanan |
+
+## 10 menu (cadangan)
+| # | Menu | Dibuka pada tahap |
+|---|---|---|
+| 1 | Nasi Lemak | 1 |
+| 2 | Teh Tarik | 2 |
+| 3 | Mi Goreng Mamak | 4 |
+| 4 | Roti Canai | 6 |
+| 5 | Nasi Goreng Kampung | 9 |
+| 6 | Laksa | 12 |
+| 7 | Ayam Goreng Berempah | 15 |
+| 8 | Ikan Bakar | 18 |
+| 9 | Satay | 23 |
+| 10 | Nasi Kerabu | 28 |
+
+## Babak cerita (cadangan)
+1. **Kunci kedai** (tahap 1): ayah serahkan kunci; baiki dinding dan meja.
+2. **Resipi Ibu** (tahap 2): belajar nasi lemak; pelanggan pertama.
+3. **Jamuan surau** (tahap 5): atuk tempah 50 pek.
+4. **Ayah datang ke kedai** (tahap 10): kali pertama sejak sakit.
+5. **Jalan ke Legenda** (tahap 20): pelanggan bandar mula datang.
+6. **Cawangan** (tahap 30): buka kedai kedua.
+
 ## Aktiviti sampingan
 Memancing, menanam, memandu lori, sukan, berniaga. Event bermusim (perincian kemudian).
 
