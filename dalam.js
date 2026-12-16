@@ -12,14 +12,18 @@ const KEDAI = {
   ahseng: {nama:'Umpan Ah Seng', tuan:'watak/Worker.gltf', lantai:0x9a7a55, dinding:0x9fb7a0, ayat:'Umpan baru sampai pagi tadi.', barang:[
     ['umpan','Umpan cacing',3],['udang','Umpan udang',5],['joran','Joran buluh',35],['bakul','Bakul ikan',10]]},
 };
-const SEMUA = Object.fromEntries(Object.values(KEDAI).flatMap(k => (k.barang??[]).map(([id,n]) => [id,n])));
+const SEMUA = {...Object.fromEntries(Object.values(KEDAI).flatMap(k => (k.barang??[]).map(([id,n]) => [id,n]))), ikan:'Ikan segar'};
+export const KERJA = [               // [id, nama, bahan diperlukan, bahan habis guna]
+  ['sapu','Bersihkan habuk',['penyapu'],false], ['dinding','Baiki dinding',['papan','paku','cat'],true],
+  ['lampu','Pasang lampu',['mentol'],true], ['meja','Cukupkan meja',['meja','kerusi'],false],
+  ['bahan','Bahan nasi lemak',['beras','santan','telur','bilis','cili','timun','kacang'],false]];
 const WARNA = {beras:0xf4f1e6, santan:0xe8f4ff, telur:0xe9c9a0, ayam:0xf2b8a0, bilis:0xb9c2c9, cili:0xd8402f, timun:0x4fa043, kacang:0xb98a5a,
   penyapu:0xc99a35, paku:0x8a8f94, papan:0x9a6437, cat:0x2d7fc1, paip:0x6b7680, mentol:0xfff1b0, umpan:0x8a5530, udang:0xf4a27d, joran:0xc9a85a, bakul:0xa8823f};
 
 export function buatKedai({model, rcEl}){
-  let simpan = {rc:250, barang:{}};
+  let simpan = {rc:250, barang:{}, siap:{}, tahap:1};
   try { simpan = {...simpan, ...JSON.parse(localStorage.getItem('bk-simpan'))}; } catch {}
-  const tulis = () => { rcEl.textContent = 'RC '+simpan.rc; try { localStorage.setItem('bk-simpan', JSON.stringify(simpan)); } catch {} };
+  const tulis = () => { rcEl.textContent = 'RC '+simpan.rc; document.querySelector('#tahap').textContent = 'Tahap '+simpan.tahap; try { localStorage.setItem('bk-simpan', JSON.stringify(simpan)); } catch {} };
   tulis();
 
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x10262b);
@@ -46,13 +50,13 @@ export function buatKedai({model, rcEl}){
 
   // ---- kedai makan keluarga: ikut apa yang pemain dah beli ----
   function kedaiMakan(){
-    const ada = n => simpan.barang[n]||0, baiki = ada('papan') && ada('cat') && ada('paku');
+    const ada = n => simpan.barang[n]||0, baiki = simpan.siap.dinding;
     if (baiki) box(12,1.1,.1, 0x2f7d6d, 0,.55,-4.45);
     else {
       for (const [x,y,w] of [[-5,1.2,1.1],[-.4,2.9,.7],[4.4,1.6,1.3]]) box(w,.6,.05, 0x8a7458, x,y,-4.47);
       for (const [x,z,r] of [[-1,1.5,.3],[3.6,2.6,1.2],[-4,3,2]]){ const p = box(1.5,.12,.28, 0x7a4a2b, x,.08,z); p.rotation.y = r; }
     }
-    if (!ada('penyapu')) for (let i=0;i<22;i++) cyl(.08+i%3*.07,.015, 0x8d8468, -5+(i*37%100)/10, .04, -2+(i*53%60)/10);
+    if (!simpan.siap.sapu) for (let i=0;i<22;i++) cyl(.08+i%3*.07,.015, 0x8d8468, -5+(i*37%100)/10, .04, -2+(i*53%60)/10);
     m3('Stove with multi burner', -4.7,-3.7, {lebar:2}); m3('Kitchentable Sink', -2.4,-3.7, {lebar:1.9});
     m3('Kitchen Cabinet', -.3,-3.8, {lebar:1.6}); m3('Fridge', ada('peti')?4.9:1.5,-3.7, {tinggi:ada('peti')?2.6:2});
     m3('Pot of Stew', -5.2,-1.4, {lebar:.8});
@@ -65,7 +69,7 @@ export function buatKedai({model, rcEl}){
     for (let i=0;i<ada('rak');i++){ box(2,.1,.5, 0x9a6437, 3.4,2.2+i*.6,-4.3); for (let j=0;j<4;j++) cyl(.16,.3, 0xe9e1c8, 2.7+j*.45,2.4+i*.6,-4.3); }
     if (ada('kipas')){ cyl(.06,.8, 0x3f454d, 0,3.4,.5); for (let i=0;i<4;i++){ const b = box(1.3,.04,.28, 0xf2ead3, 0,3,.5); b.rotation.y = i*Math.PI/4; } }
     for (let i=0;i<Math.min(ada('pasu'),3);i++){ cyl(.3,.5, 0xb5523b, 5.3,.25,1+i*1.3); benda(new THREE.IcosahedronGeometry(.45,0), 0x3f8f3a, 5.3,.9,1+i*1.3); }
-    if (ada('mentol')) for (const x of [-3,2]){ const m = benda(new THREE.SphereGeometry(.18,10,8), 0xfff1b0, x,3.3,-3.6); m.material = new THREE.MeshBasicMaterial({color:0xfff1b0}); }
+    if (simpan.siap.lampu) for (const x of [-3,2]){ const m = benda(new THREE.SphereGeometry(.18,10,8), 0xfff1b0, x,3.3,-3.6); m.material = new THREE.MeshBasicMaterial({color:0xfff1b0}); }
   }
   function stok(n,x,z){ box(.55,.4,.45, 0x9a6437, x,.2,z); box(.42,.18,.34, WARNA[n]??0xcccccc, x,.48,z); }
 
@@ -98,16 +102,15 @@ export function buatKedai({model, rcEl}){
     const k = KEDAI[id];
     let isi = `<header><b>${k.nama}</b><b>RC ${Number(simpan.rc)||0}</b><button id="keluar">Keluar</button></header>`;
     if (id==='ibu'){
-      const ada = n => simpan.barang[n]||0;
-      const tugas = [['Bersihkan habuk',['penyapu']],['Baiki dinding',['papan','paku','cat']],['Pasang lampu',['mentol']],['Cukupkan meja',['meja','kerusi']],['Bahan nasi lemak',['beras','santan','telur','bilis','cili','timun','kacang']]];
-      isi += '<p>Ayah: "Kemas dulu kedai ni, baru kita boleh buka."</p><h4>Senarai kerja</h4>'+tugas.map(([t,perlu]) => {
-        const kurang = perlu.filter(n => !ada(n));
-        return `<div class="baris"><span>${kurang.length?'⬜':'✅'} ${t}<small>${kurang.length?'Perlu: '+kurang.map(n=>SEMUA[n]).join(', '):'Siap'}</small></span></div>`; }).join('');
-      const stoknya = Object.entries(simpan.barang);
+      isi += '<p>Ayah: "Kemas dulu kedai ni, baru kita boleh buka."</p><h4>Senarai kerja</h4>'+KERJA.map(([kid,t,perlu]) => {
+        const kurang = perlu.filter(n => !simpan.barang[n]), siap = simpan.siap[kid];
+        return `<div class="baris"><span>${siap?'✅':'⬜'} ${t}<small>${siap?'Siap '+'★'.repeat(siap):kurang.length?'Perlu: '+kurang.map(n=>SEMUA[n]).join(', '):'Bahan cukup'}</small></span>${!siap&&!kurang.length?`<button data-k="${kid}">Buat</button>`:''}</div>`; }).join('');
+      const stoknya = Object.entries(simpan.barang).filter(([n,j]) => j>0 && SEMUA[n]);
       isi += '<h4>Stor</h4>'+(stoknya.length ? stoknya.map(([n,j]) => `<div class="baris"><span>${SEMUA[n]}</span><b>×${Number(j)||0}</b></div>`).join('') : '<p>Kosong. Beli barang di Legenda.</p>');
     } else {
       isi += `<p>"${k.ayat}"</p>`+k.barang.map(([n,nama,harga]) =>
         `<div class="baris"><span>${nama}<small>RC ${harga}${simpan.barang[n]?' · ada '+simpan.barang[n]:''}</small></span><button data-b="${n}" data-h="${harga}" ${harga>simpan.rc?'disabled':''}>Beli</button></div>`).join('');
+      if (id==='ahseng') isi += '<button data-mancing="1">🎣 Pergi memancing</button>';
     }
     const skrol = panel.scrollTop; panel.innerHTML = isi; panel.scrollTop = skrol;
   }
@@ -118,7 +121,9 @@ export function buatKedai({model, rcEl}){
   }
   panel.addEventListener('click', e => {
     if (e.target.id==='keluar') return api.keluar();
-    const {b,h} = e.target.dataset;
+    const {b,h,k,mancing} = e.target.dataset;
+    if (k) return api.onKerja?.(k);
+    if (mancing) return api.onMancing?.();
     if (!b || simpan.rc < +h) return;
     simpan.rc -= +h; simpan.barang[b] = (simpan.barang[b]||0)+1; tulis(); lukisPanel();
   });
@@ -127,6 +132,8 @@ export function buatKedai({model, rcEl}){
     scene, camera,
     get buka(){ return id !== null; },
     nama: k => KEDAI[k].nama,
+    simpan,
+    kemas(){ tulis(); if (id){ bina(); lukisPanel(); } },     // selepas ganjaran
     masuk(k){ id = k; bina(); lukisPanel(); panel.hidden = false; panel.scrollTop = 0; this.saiz(); },
     keluar(){ id = null; panel.hidden = true; this.onKeluar?.(); },
     saiz(){                                             // bilik di kiri panel

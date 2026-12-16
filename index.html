@@ -18,6 +18,26 @@
   .baris{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#ffffff14;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:14px}
   .baris small{display:block;opacity:.75} button:disabled{opacity:.4;cursor:default}
   body.dalam .dunia{display:none!important}
+  #lapis{position:fixed;inset:0;z-index:6;background:#06181bcc;display:flex;align-items:center;justify-content:center;padding:8px;touch-action:none}
+  .kotak{background:#12343b;border:2px solid #ffffff40;border-radius:18px;padding:12px 18px;width:min(620px,94vw);max-height:96vh;overflow:auto;box-sizing:border-box;text-align:center}
+  .kotak h2{margin:0 0 4px;color:#ffd166;font-size:20px} .kotak p{margin:4px 0 10px;line-height:1.5}
+  .kotak.cerita{width:min(480px,90vw)} .kedua{background:#ffffff30;color:#fff;box-shadow:none;margin-top:8px}
+  .info{display:block;min-height:20px;margin-bottom:6px}
+  .medan{position:relative} .lantai{height:min(260px,48vh);border-radius:12px;background:repeating-linear-gradient(90deg,#b98a5a 0 46px,#a97c4f 46px 48px);touch-action:none}
+  .kotor{position:absolute;border-radius:45% 55% 50% 50%;background:radial-gradient(#5a4a32,#7d6a4a99);transition:transform .15s}
+  .bar{position:relative;height:34px;border-radius:10px;background:#06181b;margin:6px 0 12px;overflow:hidden}
+  .bar span{position:absolute;top:0;bottom:0;background:#4caf50} .bar u{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:#fff}
+  .besar{font-size:20px;padding:12px 40px}
+  .kolam{height:min(120px,26vh);border-radius:12px;background:linear-gradient(#4fc3d9,#12607a);display:flex;align-items:center;justify-content:center;font-size:54px;margin-bottom:10px}
+  .bintang{font-size:46px;color:#ffd166;letter-spacing:6px}
+  #hud{position:fixed;inset:0;z-index:4;pointer-events:none}
+  #hud .kad-atas{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:min(440px,80vw);text-align:center;background:#12343be6;border-radius:14px;padding:8px 14px;font-weight:600}
+  #hud .bawah{position:absolute;right:14px;bottom:14px;display:flex;gap:10px;align-items:center;pointer-events:auto}
+  #hud .besar{touch-action:none;-webkit-touch-callout:none}
+  .tegang{height:14px;border-radius:8px;background:#06181b;overflow:hidden;margin:6px 0 2px} .tegang span{display:block;height:100%;width:0}
+  .gegar{animation:gegar .15s infinite alternate;color:#ffd166} @keyframes gegar{to{margin-top:5px}}
+  .polaroid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-2deg);background:#fffaf0;color:#222;padding:10px;border-radius:6px;box-shadow:0 10px 30px #0008;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:6px;max-height:96vh}
+  .polaroid img{width:min(360px,60vw);max-height:55vh;object-fit:cover} .polaroid b{color:#222}
   #senarai{position:fixed;right:10px;bottom:64px;display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:70vh;overflow:auto;background:#12343bf2;border-radius:14px;padding:10px}
   @media (max-width:640px), (max-height:500px){ #petua{display:none} .kad{padding:5px 10px;font-size:13px} button{padding:7px 12px;font-size:13px} }
   @media (max-height:500px){ #mula{gap:9px} #mula h1{font-size:30px} #cakap{bottom:8px!important} }
@@ -25,8 +45,8 @@
   #pusing span{font-size:64px}
   @media (orientation:portrait) and (pointer:coarse){ #pusing{display:flex} }
 </style>
-<div class="kad dunia" style="top:10px;left:10px"><b>Kampung Keladan</b><br><small id="tempat">Misi: Baiki Air Tangan Ibu</small></div>
-<div class="kad" style="top:10px;right:10px"><b id="rc">RC 250</b> &nbsp;Tahap 1</div>
+<div class="kad dunia" style="top:10px;left:10px"><b>Kampung Keladan</b><br><small id="tempat">Misi: Baiki Air Tangan Ibu</small><br><small id="masaHantar"></small></div>
+<div class="kad" style="top:10px;right:10px"><b id="rc">RC 250</b> &nbsp;<span id="tahap">Tahap 1</span></div>
 <div id="alat" class="dunia" style="position:fixed;right:10px;bottom:10px;display:flex;gap:8px">
   <button id="masuk" hidden></button>
   <button id="peta">Pergi ke…</button>
@@ -54,6 +74,9 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {clone as salin} from 'three/addons/utils/SkeletonUtils.js';
 import {buatKedai} from './dalam.js';
 import {buatPeta} from './laluan.js';
+import {buatLapisan} from './misi.js';
+import {buatPancing} from './pancing.js';
+import {KERJA} from './dalam.js';
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
@@ -252,14 +275,24 @@ const air = new THREE.ShaderMaterial({
     }`});
 { const m = new THREE.Mesh(reben(LEBAR, .04, -402, 402, sungaiX), air); scene.add(m); }
 
-const jalanRaya = [], batang = [];
+const jalanRaya = [], kakiLima = [], lintasan = [], batang = [], tambatan = [];
 function jalan(x1,z1,x2,z2,l=4){
   G = new THREE.Matrix4();
   const dx=x2-x1, dz=z2-z1, p=Math.hypot(dx,dz), a=Math.atan2(-dz,dx), mx=(x1+x2)/2, mz=(z1+z2)/2;
   box(p,.06,l+1, 0xbfae8a, mx,.03,mz, 0,a); box(p,.08,l, 0x565d66, mx,.05,mz, 0,a);
   for (let d=2; d<p; d+=4) box(1.6,.02,.16, 0xf7f3e8, x1+dx*d/p, .1, z1+dz*d/p, 0,a);
-  blok(mx,mz, Math.abs(dx)+l+1.5, Math.abs(dz)+l+1.5);
-  jalanRaya.push([Math.min(x1,x2)-l/2-.6, Math.min(z1,z2)-l/2-.6, Math.max(x1,x2)+l/2+.6, Math.max(z1,z2)+l/2+.6]);
+  blok(mx,mz, Math.abs(dx)+l+4.4, Math.abs(dz)+l+4.4);
+  jalanRaya.push([Math.min(x1,x2)-l/2, Math.min(z1,z2)-l/2, Math.max(x1,x2)+l/2, Math.max(z1,z2)+l/2]);
+  for (const s of [-1,1]){                                        // kaki lima di kedua-dua belah
+    const ox = -dz/p*(l/2+1.3)*s, oz = dx/p*(l/2+1.3)*s;
+    box(p,.05,1.6, 0xd6cdbb, mx+ox,.045,mz+oz, 0,a);
+    kakiLima.push([Math.min(x1,x2)+ox-(dz?.8:0), Math.min(z1,z2)+oz-(dx?.8:0), Math.max(x1,x2)+ox+(dz?.8:0), Math.max(z1,z2)+oz+(dx?.8:0)]);
+  }
+}
+function belang(x,z,arahX,l){          // lintasan pejalan kaki; arahX: orang melintas ikut paksi x
+  G = new THREE.Matrix4();
+  for (let d=-l/2+.3; d<l/2; d+=.8) box(arahX?.42:2.2, .02, arahX?2.2:.42, 0xf7f3e8, x+(arahX?d:0), .11, z+(arahX?0:d));
+  lintasan.push(arahX ? [x-l/2-1,z-1.2,x+l/2+1,z+1.2] : [x-1.2,z-l/2-1,x+1.2,z+l/2+1]);
 }
 jalan(-300,JAMBATAN,300,JAMBATAN, 4.6);
 jalan(-200,-26,sungaiX(-26)-LEBAR-2,-26, 3.4);
@@ -267,12 +300,16 @@ jalan(-28,-200,-28,200, 3.4);
 for (const z of [-30,34]) jalan(50,z,116,z);
 for (const x of [52,84,116]) jalan(x,-30,x,34);
 
+for (const x of [-64,-35,-6,20,55,64,100,136,164]) belang(x,JAMBATAN,false,4.6);
+for (const z of [-44,-14,20,52]) belang(-28,z,true,3.4);
+for (const x of [-60,-14]) belang(x,-26,false,3.4);
 // jambatan
 {
   const bx = sungaiX(JAMBATAN), p = (LEBAR+4)*2;
   di(bx,JAMBATAN);
-  box(p,.14,5.6, 0x8d8f99, 0,.09,0); box(p,.04,4.6, 0x565d66, 0,.17,0);
-  for (const s of [-2.8,2.8]){
+  box(p,.14,8.6, 0x8d8f99, 0,.09,0); box(p,.04,4.6, 0x565d66, 0,.17,0);
+  for (const s of [-3.3,3.3]) box(p,.04,1.8, 0xd6cdbb, 0,.175,s);       // laluan pejalan kaki
+  for (const s of [-4.3,4.3]){
     box(p,.14,.18, 0xf2ead3, 0,1.05,s);
     for (let x=-p/2; x<=p/2; x+=1.6) box(.18,1,.18, 0xd8402f, x,.6,s);
   }
@@ -293,9 +330,15 @@ gerai(9,2.5,-.2, 0xd8402f); gerai(-7,13.5,Math.PI, 0x2d7fc1); gerai(-44,3,0, 0x6
   rumah(tepi-6, z, Math.PI/2, 0x9fb7a0, 0x6b7680); papan('UMPAN AH SENG', tepi-6,4.9,z+3, 4, '#24506b');
   di(tepi+1.5,z+5.5); box(7,.18,2.2, 0x9a6437, 0,.35,0); blok(tepi+1.5,z+5.5,7,2.2);
   for (const x of [-2.8,0,2.8]) for (const s of [-1,1]) cyl(.14,.14,1, 0x6b3f24, x,.2,s);
-  sampan(tepi+4,z+8.5,.3,0x2d7fc1);
 }
-for (const z of [-60,-18,48,90]) sampan(sungaiX(z)+rand(-4,4), z, rand(-.4,.4), pilih([0xd8402f,0x2f9e55,0xf4a22d]));
+function tambat(z,sisi,warna){        // sampan dirapatkan ke tebing, diikat pada pancang di jeti kecil
+  const x = sungaiX(z)+sisi*(LEBAR-1), condong = Math.atan2(sungaiX(z+1)-sungaiX(z-1), 2);
+  sampan(x,z,condong,warna); tambatan.push([x,z]);
+  di(x+sisi*1.9, z); box(2.4,.14,1.4, 0x9a6437, 0,.3,0);
+  for (const dz of [-.6,.6]) cyl(.1,.1,1.1, 0x6b3f24, -sisi*1.05,.3,dz);
+  box(.9,.04,.04, 0xd9c9a3, -sisi*1.4,.66,.3);
+}
+tambat(34,-1,0x2d7fc1); tambat(-60,-1,0xd8402f); tambat(-18,1,0x2f9e55); tambat(48,1,0xf4a22d); tambat(90,-1,0xd8402f);
 
 // ---------- bandar Legenda: grid jalan, kaki lima, bangunan sebaris ----------
 const BX=[60,96,132,168], BZ=[-64,-32,8,40,72], pokokBandar=[];
@@ -355,11 +398,11 @@ for (const [x,z,ry] of senaraiRumah){
   else { box(1.8,.12,.9, 0x9a6437, 4,.55,.8); for (const px of [3.2,4.8]) box(.1,.55,.8, 0x7a4a2b, px,.27,.8); }         // pangkin
 }
 // lampu jalan kampung
-for (let x=-86;x<=20;x+=15) tiang(x,11.6);
+for (let x=-86;x<=20;x+=15) tiang(x,13.2);
 // ---------- sungai: batu dan daun teratai ----------
 G = new THREE.Matrix4();
 for (let z=-230; z<230; z+=4.5){
-  if (Math.abs(z-JAMBATAN)<8) continue;
+  if (Math.abs(z-JAMBATAN)<8 || tambatan.some(t => Math.abs(t[1]-z)<4)) continue;
   const s = rand()>.5?1:-1, x = sungaiX(z)+s*(LEBAR-rand(.2,1.1));
   if (rand()>.45) letak(new THREE.DodecahedronGeometry(rand(.25,.7),0), 0x8f948c, x,.05,z);
   else for (let i=0;i<4;i++) cyl(.38,.38,.03, 0x3f9a4a, x+rand(-.9,.9),.07+i*.002,z+rand(-.9,.9));
@@ -455,8 +498,8 @@ kawan(satu([bulat(.28,0xf7f3e8,0,.36,0,1,1,1.25), bulat(.15,0xf7f3e8,0,.66,.3), 
   mula: i => { const h = senaraiRumah[i%senaraiRumah.length]; return {x:h[0]+rand(-4,4), z:h[1]+rand(3.4,4.6)*(Math.cos(h[2])<0?-1:1), f:rand(0,6), r:rand(.5,1.4)}; },
   di: (d,t) => { const a = t*.35+d.f; return [d.x+Math.cos(a)*d.r, Math.abs(Math.sin(t*5+d.f))*.05, d.z+Math.sin(a)*d.r, -a]; }});
 kawan(satu([bulat(.36,0xfff4c9,0,.2,0,1,.75,1.4), bulat(.18,0x2f6b4a,0,.52,.4), petak(.14,.06,.2,0xf4a22d,0,.5,.62)]), 16, {
-  mula: i => ({z:-60+i*8+rand(-3,3), s:rand(-4.5,4.5), f:rand(0,6)}),
-  di: (d,t) => { const z = d.z+Math.sin(t*.12+d.f)*6, v = Math.cos(t*.12+d.f); return [sungaiX(z)+d.s, .04+Math.sin(t*2+d.f)*.03, z, v>0?0:Math.PI]; }});
+  mula: i => ({z:(i<8 ? -75+i*7.5 : 27+(i-8)*8)+rand(-1,1), s:rand(-3.5,3.5), f:rand(0,6)}),
+  di: (d,t) => { const z = d.z+Math.sin(t*.12+d.f)*3, v = Math.cos(t*.12+d.f); return [sungaiX(z)+d.s, .04+Math.sin(t*2+d.f)*.03, z, v>0?0:Math.PI]; }});
 kawan(satu([petak(.9,.8,1.6,0xf3efe4,0,1,0), petak(.92,.45,.6,0x5a3a28,0,1.15,-.25), petak(.55,.55,.55,0x5a3a28,0,1.35,1),
   petak(.4,.26,.18,0xe7a9a0,0,1.2,1.34), ...[[-.3,-.6],[.3,-.6],[-.3,.6],[.3,.6]].map(([x,z]) => petak(.2,.6,.2,0x5a3a28,x,.3,z))]), 9, {
   mula: i => ({x:[-35,-33,-30,23,22,-97,-99,-24,-34][i]+rand(-1,1), z:[44,51,66,27,21,40,52,-47,-70][i], f:rand(0,6)}),
@@ -516,10 +559,13 @@ async function model(path, x, z, {tinggi, lebar, ry=0, ibu=scene} = {}){
 const tinggiJambatan = x => Math.abs(x-sungaiX(JAMBATAN)) < LEBAR+4 ? .2 : .08;
 const gerak = [];                                     // NPC dan kereta yang berulang-alik
 const jobs = [];
-for (const [w,x,z] of [['Worker',-60,8],['Suit',-28,20],['Casual_2',-12,8],['Farmer',-28,-20],['Suit',60,8],['Worker',96,8],['Casual_2',60,-32],['Farmer',-72,8],['Suit',96,40],['Worker',-40,-26]])
+for (const [w,x,z] of [['Worker',-60,12],['Suit',-25,20],['Casual_2',-12,4],['Farmer',-25,-20],['Suit',63,12],['Worker',99,4],['Casual_2',63,-29],['Farmer',-72,4],['Suit',99,43],['Worker',-40,-23]])
   jobs.push(model(`watak/${w}.gltf`, x,z, {tinggi:2.5}).then(o => pejalan.push({o, laluan:[], tunggu:Math.random()*4, laju:2.6})));
-for (const [f,x,z,v] of [['Car',-90,6.9,7],['Car',60,9.1,-6],['Motorcycle',-30,6.6,9],['Car',140,9.1,-8],['Car',70,-33,6],['Car',150,41,-6],['Motorcycle',90,41.3,-7],['Car',120,-31,-7],['Motorcycle',20,9.4,-5]])
-  jobs.push(model(`kereta/${f}.glb`, x,z, {lebar:f==='Car'?4.6:2.2, ry:v>0?Math.PI/2:-Math.PI/2}).then(o => gerak.push({o, v, min: z<0||z>20 ? 62 : -160, max: z<0||z>20 ? 166 : 200})));
+// [z lorong, kelajuan, x mula, x tamat, kenderaan]
+for (const [z,v,min,max,jenis] of [[6.9,7,-160,200,['Car','Motorcycle','Car','Car']], [9.1,-7,-160,200,['Car','Car','Motorcycle','Car']],
+  [-33,6,62,166,['Car','Motorcycle']], [-31,-6,62,166,['Car']], [41,-6,62,166,['Motorcycle','Car']]])
+  jenis.forEach((f,i) => jobs.push(model(`kereta/${f}.glb`, min+(max-min)*(i+.3)/jenis.length, z,
+    {lebar:f==='Car'?4.6:2.2, ry:(f==='Car'?1:-1)*Math.sign(v)*Math.PI/2}).then(o => gerak.push({o, v, min, max}))));
 jobs.push( model('kereta/Motorcycle.glb', 3.6,1.6, {lebar:2.1, ry:.8}),
   model('watak/Farmer.gltf', 9,1.1, {tinggi:2.5}),
   model('dapur/Table.glb', -.2,-4.6, {lebar:1.4}), model('dapur/Chair.glb', 1.4,-4.6, {tinggi:1, ry:-1.6}),
@@ -544,21 +590,24 @@ for (const [nama,fail,x,z,ayat] of [
 
 let pemain, laluan = [], ikut = false;
 const kedai = buatKedai({model, rcEl:document.querySelector('#rc')});
-const PINTU = {ibu:[0,-.6], paklong:[68.5,3.4], zeti:[78,3.4], aisyah:[104.5,3.4], ahseng:[sungaiX(30)-LEBAR-3,30.4]};
-let depanPintu = null;
+const PINTU = {ibu:[0,-.6], paklong:[68.5,3.4], zeti:[78,3.4], aisyah:[104.5,3.4], ahseng:[sungaiX(30)-LEBAR-3,30.4], surau:[14,-11.5], hantar:[-9.6,1]};
+const LABEL = {surau:'Tolong Atuk (RC)', hantar:'Hantar nasi (RC)'};
+let depanPintu = null, watakFail;
 const btnMasuk = document.querySelector('#masuk');
 function masuk(id){ laluan = []; pemain?.main('Idle'); kedai.masuk(id); orbit.enabled = false; document.body.classList.add('dalam'); }
 kedai.onKeluar = () => { orbit.enabled = true; document.body.classList.remove('dalam'); };
-btnMasuk.onclick = () => depanPintu && masuk(depanPintu);
+btnMasuk.onclick = () => { if (!depanPintu) return; if (depanPintu==='surau') tolongAtuk(); else if (depanPintu==='hantar') mulaHantar(); else masuk(depanPintu); };
 // hanya binaan dan batang pokok yang menghalang; jalan raya paling murah, jadi laluan ikut jalan
 const bangunan = halang.filter(r => { const w=r[2]-r[0], d=r[3]-r[1]; return w<20 && d<20 && !(w<=6.5 && d>14); });
 const pokokSel = new Set(batang.map(p => Math.round(p[0])+','+Math.round(p[1])));
 const dalamPetak = (r,x,z,p=0) => x>r[0]-p && x<r[2]+p && z>r[1]-p && z<r[3]+p;
 const peta = buatPeta((x,z) => {
-  if (Math.abs(z-JAMBATAN)<=2.4 && Math.abs(x-sungaiX(z))<LEBAR+5) return 1;       // jambatan
+  if (Math.abs(z-JAMBATAN)<=4 && Math.abs(x-sungaiX(z))<LEBAR+5) return Math.abs(z-JAMBATAN)>2.4 ? 1 : 9;   // jambatan
   if (Math.abs(x-sungaiX(z)) < LEBAR+.6) return 0;
   if (bangunan.some(r => dalamPetak(r,x,z,.3))) return 0;
-  if (jalanRaya.some(r => dalamPetak(r,x,z))) return 1;
+  if (lintasan.some(r => dalamPetak(r,x,z))) return 1.4;
+  if (jalanRaya.some(r => dalamPetak(r,x,z))) return 9;      // elak berjalan atas jalan
+  if (kakiLima.some(r => dalamPetak(r,x,z))) return 1;
   return pokokSel.has(x+','+z) ? 0 : 3;
 });
 
@@ -579,12 +628,77 @@ function lukisPanduan(t){
   tanda.visible = laluan.length>0; if (tanda.visible) tanda.position.set(x,.3,z);
 }
 function pergi(x,z){
-  if (!pemain) return;
+  if (!pemain || lapis.buka) return;
   laluan = peta.cari(pemain.position.x, pemain.position.z, x, z); ikut = true;
 }
 
+// ---------- cerita, mini game dan ganjaran ----------
+const lapis = buatLapisan(), simpan = kedai.simpan;
+kedai.kemas();
+let hantar = null;
+function beri(rc, barang){ simpan.rc += rc; if (barang) simpan.barang[barang] = (simpan.barang[barang]||0)+1; kedai.kemas(); }
+async function ganjar(bintang, rc, barang, namaBarang){
+  if (bintang) beri(rc*bintang, bintang===3 ? barang : null);
+  await lapis.keputusan(bintang, bintang ? `+RC ${rc*bintang}${bintang===3&&barang?' dan hadiah: '+namaBarang:''}` : 'Cuba lagi, tak ada apa yang hilang.');
+}
+async function sekali(kunci, baris){ if (simpan.siap[kunci]) return; await lapis.cerita(baris); simpan.siap[kunci] = 1; kedai.kemas(); }
+async function semakTahap(){
+  if (simpan.tahap>1 || !KERJA.every(([k]) => simpan.siap[k])) return;
+  simpan.tahap = 2; beri(100);
+  await lapis.cerita([['Ayah','Ayah tak sangka... kedai ni hidup balik. Terima kasih, nak.'],['Ibu','Semua bahan dah ada. Esok Ibu ajar masak nasi lemak pertama kita.'],['Tahap 2','Air Tangan Ibu dah siap dibaiki! Bonus RC 100.']]);
+}
+kedai.onKerja = async kid => {
+  const [, nama, perlu, habis] = KERJA.find(k => k[0]===kid);
+  let bintang;
+  if (kid==='sapu'){ await sekali('c_sapu',[['Ayah','Habuk setahun ni. Sapu dulu sampai licin, baru orang nak duduk makan.']]); bintang = await lapis.sapu(nama); }
+  else if (kid==='dinding'){ await sekali('c_dinding',[['Zeti','Paku kena ketuk betul-betul. Jangan kena jari pula!']]); bintang = await lapis.tukul(nama); }
+  else if (kid==='lampu'){ await sekali('c_lampu',[['Ayah','Dulu lampu kedai ni paling terang satu Keladan.']]); bintang = await lapis.tukul(nama,'Pasang!'); }
+  else { await sekali('c_'+kid,[['Ibu', kid==='meja'?'Cantik meja baru ni. Susun elok-elok ya.':'Bahan cukup untuk nasi lemak. Simpan baik-baik.']]); bintang = 3; }
+  if (bintang){
+    simpan.siap[kid] = bintang;
+    if (habis) perlu.forEach(n => simpan.barang[n]--);
+  }
+  await ganjar(bintang, 10); await semakTahap();
+};
+kedai.onMancing = async () => {
+  kedai.keluar();
+  await sekali('c_mancing',[['Ah Seng','Joran pakcik pinjamkan. Tapi ikan tu awak kena sentap sendiri!']]);
+  const umpan = ['udang','umpan'].find(u => simpan.barang[u]>0);
+  if (umpan) simpan.barang[umpan]--;
+  orbit.enabled = false; document.body.classList.add('dalam');
+  const bintang = await pancing.mula(!!umpan, watakFail);
+  orbit.enabled = true; document.body.classList.remove('dalam');
+  if (bintang) beri(0,'ikan');
+  await ganjar(bintang, 8, 'ikan', 'seekor ikan lagi');
+};
+async function tolongAtuk(){
+  await sekali('c_surau',[['Atuk','Malam Jumaat nanti ada jamuan. Tolong Atuk sapu surau ni, ya cu.']]);
+  await ganjar(await lapis.sapu('Bersihkan surau'), 10, 'beras', 'beras 5kg');
+}
+async function mulaHantar(){
+  if (hantar) return;
+  await sekali('c_hantar',[['Ibu','Jiran-jiran tempah nasi lemak Ibu. Tolong hantar tiga bungkus sebelum sejuk.']]);
+  const rumah = senaraiRumah.map(([x,z,ry]) => [x+Math.sin(ry)*4.8, z+Math.cos(ry)*4.8]).filter(([x,z]) => { const d = Math.hypot(x+9,z); return d>18 && d<55; });
+  const tuju = rumah.sort(() => Math.random()-.5).slice(0,3);
+  hantar = {tuju, masa:0}; pergi(...tuju[0]);
+}
+function semakHantar(dt){
+  const el = document.querySelector('#masaHantar');
+  if (!hantar){ el.textContent = ''; return; }
+  hantar.masa += dt;
+  const [x,z] = hantar.tuju[0];
+  el.textContent = `Hantaran tinggal ${hantar.tuju.length} · ${Math.floor(hantar.masa)}s`;
+  if (Math.hypot(pemain.position.x-x, pemain.position.z-z) < 2.5){
+    hantar.tuju.shift();
+    if (hantar.tuju.length) pergi(...hantar.tuju[0]);
+    else { const bintang = hantar.masa<45 ? 3 : hantar.masa<70 ? 2 : 1; hantar = null; laluan = []; ganjar(bintang, 12, 'telur', 'telur sepapan'); }
+  } else if (!laluan.length && !Object.values(tekan).some(Boolean)) pergi(x,z);
+}
+
+const pancing = buatPancing({renderer, model, bahanAir:air, pokok:[kelapa, rimbun, semak]});
+
 // menu "Pergi ke"
-const TEMPAT = [['Air Tangan Ibu',0,0],['Rumah keluarga',-11,-1],['Surau Al-Amin',14,-11.5],['Masjid Keladan',-48,-7],['Umpan Ah Seng',...PINTU.ahseng],
+const TEMPAT = [['Air Tangan Ibu',0,0],['Rumah keluarga',-11,-1],['Ibu (hantar nasi)',...PINTU.hantar],['Surau (tolong Atuk)',14,-11.5],['Masjid Keladan',-48,-7],['Umpan Ah Seng',...PINTU.ahseng],
   ['Pasar Pak Long',...PINTU.paklong],['Hardware Zeti',...PINTU.zeti],['Perabot Aisyah',...PINTU.aisyah],['Taman Legenda',114,26]];
 const senarai = document.querySelector('#senarai');
 for (const [nama,x,z] of TEMPAT){
@@ -607,7 +721,7 @@ function susur(o, senaraiTitik, jarak, dt){           // maju ikut titik; pulang
     else { o.position.x += dx/d*jarak; o.position.z += dz/d*jarak; jarak = 0; }
   }
   if (arah!==null) pusing(o,arah,dt);
-  o.position.y = Math.abs(o.position.z-JAMBATAN)<2.8 ? tinggiJambatan(o.position.x) : 0;
+  o.position.y = Math.abs(o.position.z-JAMBATAN)<4.2 ? tinggiJambatan(o.position.x) : 0;
 }
 function gerakPejalan(dt){
   let sudahCari = false;                              // satu carian setiap bingkai sahaja
@@ -626,9 +740,13 @@ document.querySelectorAll('#mula button').forEach(b => b.onclick = async () => {
   if (matchMedia('(pointer:coarse)').matches)       // Android: skrin penuh dan kunci landscape
     document.documentElement.requestFullscreen?.().then(() => screen.orientation.lock?.('landscape')).catch(() => {});
   document.querySelector('#muat').textContent = 'Memanggil '+b.dataset.w+'…';
-  pemain = await model(b.dataset.w==='Zati' ? 'watak/Zati.glb' : 'watak/Casual_Hoodie.gltf', 1,2.5, {tinggi:2.6});
+  watakFail = b.dataset.w==='Zati' ? 'watak/Zati.glb' : 'watak/Casual_Hoodie.gltf';
+  pemain = await model(watakFail, 1,2.5, {tinggi:2.6});
   label(pemain, b.dataset.w, '#ffd166');
   document.querySelector('#mula').hidden = true; ikut = true;
+  await sekali('intro',[['Ayah','Nak... Ayah dah tak larat nak urus kedai. Kuncinya Ayah serahkan pada awak.'],
+    [b.dataset.w,'Saya akan hidupkan balik Air Tangan Ibu, Ayah.'],
+    ['Ayah','Beli barang kat Legenda, kemas kedai. Kalau duit kurang: tolong Atuk, hantar nasi Ibu, atau memancing kat jeti Ah Seng.']]);
 });
 
 // ketik untuk berjalan, seret untuk lihat
@@ -637,7 +755,7 @@ let mula;
 renderer.domElement.addEventListener('pointerdown', e => mula = e.isPrimary ? [e.clientX,e.clientY] : null);
 renderer.domElement.addEventListener('pointermove', e => { if (mula && Math.hypot(e.clientX-mula[0],e.clientY-mula[1])>8){ mula = null; ikut = false; } });
 renderer.domElement.addEventListener('pointerup', e => {
-  if (!mula || e.button || kedai.buka) return; mula = null;
+  if (!mula || e.button || kedai.buka || lapis.buka) return; mula = null;
   sinar.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1, 1-e.clientY/innerHeight*2), camera);
   if (sinar.ray.intersectPlane(lantai,titik)) pergi(titik.x,titik.z);
 });
@@ -667,7 +785,7 @@ function langkah(dt){
     const n = Math.hypot(dx,dz), j = 6.5*dt, ux = dx/n*j, uz = dz/n*j;
     if (peta.boleh(p.x+ux,p.z+uz)){ p.x+=ux; p.z+=uz; } else if (peta.boleh(p.x+ux,p.z)) p.x+=ux; else if (peta.boleh(p.x,p.z+uz)) p.z+=uz;
     pusing(pemain, Math.atan2(dx,dz), dt);
-    p.y = Math.abs(p.z-JAMBATAN)<2.8 ? tinggiJambatan(p.x) : 0;
+    p.y = Math.abs(p.z-JAMBATAN)<4.2 ? tinggiJambatan(p.x) : 0;
   } else if (laluan.length) susur(pemain, laluan, 6.5*dt, dt);
   pemain.main(p.x!==p0x || p.z!==p0z ? 'Run' : 'Idle');
 }
@@ -680,16 +798,19 @@ function lukis(){
   for (const n of gerak){
     const p = n.o.position;
     if (orang.some(o => { const d = (o.position.x-p.x)*Math.sign(n.v); return d>0 && d<5 && Math.abs(o.position.z-p.z)<1.4; })) continue;
+    const arah = Math.sign(n.v), pusingan = n.max-n.min;           // jaga jarak dengan kenderaan depan
+    if (gerak.some(m => m!==n && Math.abs(m.o.position.z-p.z)<1 && (((m.o.position.x-p.x)*arah % pusingan)+pusingan)%pusingan < 7)) continue;
     p.x += n.v*dt; if (p.x>n.max) p.x=n.min; if (p.x<n.min) p.x=n.max;
     p.y = tinggiJambatan(p.x);
   }
   gerakPejalan(dt);
   if (pemain) lukisPanduan(air.uniforms.t.value);
+  if (pancing.aktif){ pancing.kemas(dt); renderer.render(pancing.scene, pancing.camera); return; }
   if (kedai.buka){ renderer.render(kedai.scene, kedai.camera); return; }
   if (pemain){
-    langkah(dt);
+    if (!lapis.buka){ langkah(dt); semakHantar(dt); }
     depanPintu = Object.keys(PINTU).find(k => Math.hypot(pemain.position.x-PINTU[k][0], pemain.position.z-PINTU[k][1]) < 4.5) ?? null;
-    btnMasuk.hidden = !depanPintu; if (depanPintu) btnMasuk.textContent = 'Masuk '+kedai.nama(depanPintu);
+    btnMasuk.hidden = !depanPintu; if (depanPintu) btnMasuk.textContent = LABEL[depanPintu] ?? 'Masuk '+kedai.nama(depanPintu);
     const dekat = npc.find(n => n.o.position.distanceTo(pemain.position) < 4.5), kotak = document.querySelector('#cakap');
     if (dekat){ dekat.o.rotation.y = Math.atan2(pemain.position.x-dekat.o.position.x, pemain.position.z-dekat.o.position.z);
       kotak.innerHTML = `<b>${dekat.nama}</b><br>${dekat.ayat}`; }
@@ -705,12 +826,12 @@ function lukis(){
   sun.target.position.copy(t); sun.position.set(t.x+30, 55, t.z+22);
   renderer.render(scene,camera);
 }
-const muat = () => { camera.aspect = innerWidth/innerHeight; camera.zoom = Math.min(1, camera.aspect+.35); camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); if (kedai.buka) kedai.saiz(); };
+const muat = () => { camera.aspect = innerWidth/innerHeight; camera.zoom = Math.min(1, camera.aspect+.35); camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); if (kedai.buka) kedai.saiz(); if (pancing.aktif) pancing.saiz(); };
 addEventListener('resize', muat); muat();
 renderer.setAnimationLoop(lukis);
 const hasil = await Promise.allSettled(jobs);
 hasil.filter(r => r.status==='rejected').forEach(r => console.error(r.reason));
 document.querySelector('#muat').textContent = 'Kampung Keladan dah sedia';
 window.siap = hasil.filter(r => r.status==='fulfilled').length + '/' + hasil.length;
-window.uji = {pejalan, get laluan(){return laluan}, pergi, masuk, kedai, get pemain(){return pemain}, orbit, camera, renderer};
+window.uji = {pancing, gerak, lapis, pejalan, get laluan(){return laluan}, pergi, masuk, kedai, get pemain(){return pemain}, orbit, camera, renderer};
 </script>
