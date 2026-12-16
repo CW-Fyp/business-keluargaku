@@ -1,0 +1,184 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bisnes Keluargaku</title>
+<style>
+  body{margin:0;overflow:hidden;background:#8fd3f4;font-family:system-ui,sans-serif;color:#fff}
+  .kad{position:fixed;background:#12343bd9;border:2px solid #ffffff40;border-radius:14px;padding:9px 15px;box-shadow:0 4px 0 #0004}
+  b{color:#ffd166}
+</style>
+<div class="kad" style="top:12px;left:12px"><b>Bisnes Keluargaku</b><br><small>Misi: Baiki kedai keluarga</small></div>
+<div class="kad" style="top:12px;right:12px"><b>RC 250</b> &nbsp; Tahap 1</div>
+<div class="kad" style="bottom:12px;left:12px"><small>Pratonton suasana: seret untuk pusing, skrol untuk zum</small></div>
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.append(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fd3f4);
+scene.fog = new THREE.Fog(0x8fd3f4, 60, 120);
+const camera = new THREE.PerspectiveCamera(36, innerWidth/innerHeight, .1, 300);
+camera.position.set(17,17,25);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.target.set(0,1,0); orbit.maxPolarAngle = 1.35; orbit.minDistance = 10; orbit.maxDistance = 55;
+orbit.enableDamping = true; orbit.enablePan = false;
+
+scene.add(new THREE.HemisphereLight(0xdff4ff, 0x6d8f3f, 1.5));
+const sun = new THREE.DirectionalLight(0xfff0d0, 2.4);
+sun.position.set(14,24,12); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-28,right:28,top:28,bottom:-28,far:80});
+sun.shadow.normalBias = .03;
+scene.add(sun);
+
+// ---- bahan binaan low-poly ----
+const mats = {};
+const mat = c => mats[c] ??= new THREE.MeshStandardMaterial({color:c, roughness:.95, flatShading:true});
+function mesh(geo, c, x=0, y=0, z=0, parent=scene){
+  const m = new THREE.Mesh(geo, mat(c)); m.position.set(x,y,z);
+  m.castShadow = m.receiveShadow = true; parent.add(m); return m;
+}
+const box = (w,h,d,c,x,y,z,p) => mesh(new THREE.BoxGeometry(w,h,d), c, x,y,z, p);
+const cyl = (r1,r2,h,c,x,y,z,p,s=7) => mesh(new THREE.CylinderGeometry(r1,r2,h,s), c, x,y,z, p);
+function kumpulan(x,z,ry=0){ const g = new THREE.Group(); g.position.set(x,0,z); g.rotation.y = ry; scene.add(g); return g; }
+
+// bumbung pelana: prisma segi tiga
+function bumbung(w,h,d,c,y,p){
+  const s = new THREE.Shape([new THREE.Vector2(-d/2,0), new THREE.Vector2(d/2,0), new THREE.Vector2(0,h)]);
+  const g = new THREE.ExtrudeGeometry(s,{depth:w, bevelEnabled:false}).rotateY(Math.PI/2).translate(-w/2,0,0);
+  mesh(g, c, 0,y,0, p);
+  box(w+.1,.12,.18, 0xe8e2d0, 0,y+h,0, p);                         // perabung
+}
+function tingkap(x,y,z,p){
+  box(.82,.92,.06, 0xf2ead3, x,y,z, p);
+  for (const s of [-.19,.19]) box(.34,.8,.08, 0x2f7d6d, x+s,y,z+.02, p);
+}
+function rumah(x,z,ry,dinding,atap){
+  const g = kumpulan(x,z,ry);
+  for (const px of [-2.2,0,2.2]) for (const pz of [-1.4,1.4]) cyl(.14,.18,1, 0x8a8f94, px,.5,pz, g);   // tiang
+  box(5,.2,3.4, 0x7a4a2b, 0,1.05,0, g);
+  box(4.8,2,3.2, dinding, 0,2.15,0, g);
+  bumbung(5.5,1.5,4.1, atap, 3.15, g);
+  box(.95,1.55,.1, 0x6b3f24, 0,1.93,1.62, g);
+  tingkap(-1.55,2.3,1.62,g); tingkap(1.55,2.3,1.62,g);
+  box(3,.14,1.1, 0x9a6437, 0,1.07,2.15, g);                        // serambi
+  for (const px of [-1.4,1.4]) box(.1,1.9,.1, 0xf2ead3, px,2.1,2.62, g);
+  box(3.3,.1,1.4, atap, 0,3.02,2.2, g).rotation.x = .16;
+  for (let i=0;i<4;i++) box(1.2,.16,.34, 0xb98a5a, 0,.93-i*.26,2.86+i*.3, g);  // tangga
+}
+function kedai(x,z){
+  const g = kumpulan(x,z);
+  box(7,.25,5, 0xb9b2a4, 0,.12,0, g);
+  box(7,2.9,.2, 0xc99a62, 0,1.7,-2.4, g);
+  for (const s of [-3.4,3.4]) box(.2,1.1,4.8, 0xc99a62, s,.8,0, g);
+  for (const px of [-3.35,0,3.35]) box(.18,3,.18, 0x6b3f24, px,1.75,2.3, g);
+  bumbung(8,1.7,6, 0xb5523b, 3.2, g);
+  box(2.6,1,.7, 0x8a5530, -1.8,.75,.9, g); box(2.8,.12,.9, 0xe4c28c, -1.8,1.3,.9, g);  // kaunter
+  for (let i=0;i<4;i++){ const p = box(.34,1.7,.06, 0x8a6a48, 1+i*.62, 1.2+i%2*.2, -2.24, g); p.rotation.z = (i-1.5)*.18; } // dinding ditampal
+}
+function gerai(x,z,ry,warna){
+  const g = kumpulan(x,z,ry);
+  for (const px of [-1,1]) for (const pz of [-.6,.6]) box(.1,2.2,.1, 0x8a5530, px,1.1,pz, g);
+  box(2.2,.85,1.1, 0xb98a5a, 0,.45,0, g);
+  for (let i=0;i<6;i++) box(.4,.1,1.7, i%2?0xf7f3e8:warna, -1+i*.4,2.32,.1, g).rotation.x = .14;
+  for (let i=0;i<7;i++) mesh(new THREE.IcosahedronGeometry(.14,0), [0xf4a22d,0xd8402f,0x6fae3a][i%3], -.8+i*.26,1,.15, g);
+}
+function kelapa(x,z,t=5){
+  const g = kumpulan(x,z,x*7);
+  let px = 0;
+  for (let i=0;i<6;i++){ px += i*.035; const s = cyl(.15,.19,t/6+.05, i%2?0x9b7648:0x8a673d, px,(i+.5)*t/6,0, g); s.rotation.z = -i*.035; }
+  for (let i=0;i<7;i++){
+    const d = new THREE.Group(); d.position.set(px,t,0); d.rotation.y = i*Math.PI*2/7; g.add(d);
+    const a = mesh(new THREE.ConeGeometry(.42,2.7,4), 0x2f9e55, 1.2,-.18,0, d);
+    a.rotation.z = -Math.PI/2-.3; a.scale.z = .15;
+  }
+  for (const a of [0,2,4]) mesh(new THREE.IcosahedronGeometry(.2,0), 0x7b9b32, px+Math.cos(a)*.22,t-.25,Math.sin(a)*.22, g);
+}
+
+// ---- tanah, jalan, sungai ----
+box(60,1,44, 0x86bf4b, 0,-.5,0);
+box(60,.06,3.6, 0x555b63, 0,.02,6.5);
+for (let x=-28;x<=28;x+=4) box(1.6,.02,.16, 0xf7f3e8, x,.06,6.5);
+box(3,.05,8.5, 0xd2ae75, 0,.02,.5);                 // lorong tanah ke kedai
+box(60,.08,6, 0x3fb6d3, 0,.0,18);                    // sungai
+box(2.2,.2,5, 0x9a6437, 9,.2,16);                    // jeti
+
+kedai(0,-4);
+rumah(-10,-4,.35, 0xf0c76e, 0x9a4a3a);
+rumah(10,-5,-.35, 0x7fc4c9, 0x6b7680);
+rumah(-12,11.5,Math.PI-.15, 0xe9e1c8, 0x3f7d5c);
+gerai(6.8,2.6,-.3, 0xd8402f);
+gerai(-6.5,3,.3, 0x2d7fc1);
+for (const [x,z,t] of [[-6,-9,6],[5.5,-9,5.2],[15,0,6],[-16,1,5],[-5,12,4.6],[4,12.5,5.5],[16,11,5],[-17,-9,6],[18,-10,4.8]]) kelapa(x,z,t);
+for (let x=-20;x<=20;x+=.9) if (Math.abs(x)>3) box(.14,.7,.1, 0xf2ead3, x,.35,-11);   // pagar
+box(17,.1,.08, 0xf2ead3, -11.5,.5,-11); box(17,.1,.08, 0xf2ead3, 11.5,.5,-11);
+
+// papan tanda
+const c = document.createElement('canvas'); c.width=1024; c.height=200;
+const t = c.getContext('2d');
+t.fillStyle='#1f5c57'; t.fillRect(0,0,1024,200);
+t.strokeStyle='#ffd166'; t.lineWidth=14; t.strokeRect(12,12,1000,176);
+t.fillStyle='#fff3d6'; t.textAlign='center';
+t.font='bold 88px system-ui'; t.fillText('KEDAI MAKAN',512,108);
+t.font='40px system-ui'; t.fillText('Keluarga • tutup sementara',512,165);
+const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+const papan = new THREE.Mesh(new THREE.BoxGeometry(4.6,.9,.12), [0,1,2,3,4,5].map(i => i===4 ? new THREE.MeshBasicMaterial({map:tex}) : mat(0x6b3f24)));
+papan.position.set(0,2.95,-.95); scene.add(papan);
+
+// ---- model siap (CC0) ----
+const loader = new GLTFLoader(), mixers = [];
+async function model(path, x, z, {tinggi, lebar, ry=0, y=0, anim} = {}){
+  const g = await loader.loadAsync('assets/'+path);
+  const o = g.scene;
+  const s = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+  o.scale.setScalar(tinggi ? tinggi/s.y : lebar/Math.max(s.x,s.z));
+  o.position.set(x,y,z); o.rotation.y = ry;
+  o.traverse(m => { if (m.isMesh){ m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } });
+  scene.add(o);
+  if (anim){
+    const mixer = new THREE.AnimationMixer(o);
+    const clip = g.animations.find(a => a.name.endsWith('|'+anim) || a.name===anim) ?? g.animations[0];
+    mixer.clipAction(clip).play(); mixers.push(mixer);
+  }
+  return o;
+}
+const jalan = [];  // NPC yang berjalan di jalan raya
+const jobs = [
+  model('watak/Casual_Hoodie.gltf', .3,1.2, {tinggi:1.8, anim:'Idle'}),
+  model('watak/Farmer.gltf', 6.8,3.9, {tinggi:1.8, ry:-.3, anim:'Idle'}),
+  model('watak/Worker.gltf', -14,5.4, {tinggi:1.8, ry:Math.PI/2, anim:'Walk'}).then(o => jalan.push({o, laju:1.3})),
+  model('watak/Suit.gltf', 9,7.6, {tinggi:1.8, ry:-Math.PI/2, anim:'Walk'}).then(o => jalan.push({o, laju:-1.1})),
+  model('kereta/Car.glb', -8,7.4, {lebar:4, ry:-Math.PI/2}).then(o => jalan.push({o, laju:-4})),
+  model('kereta/Motorcycle.glb', 4,1.8, {lebar:1.8, ry:.8}),
+  model('dapur/Table.glb', -2.6,-1.2, {tinggi:.85, y:.25}),
+  model('dapur/Chair.glb', -1.3,-1.2, {tinggi:1, ry:-1.6, y:.25}),
+  model('dapur/Crate.glb', 2.6,-.5, {tinggi:.6, ry:.4}),
+  model('dapur/Crate.glb', 3.4,.2, {tinggi:.45, ry:-.3}),
+];
+
+const clock = new THREE.Clock();
+function lukis(){
+  const dt = Math.min(clock.getDelta(), .05);
+  mixers.forEach(m => m.update(dt));
+  for (const n of jalan){ n.o.position.x += n.laju*dt; if (Math.abs(n.o.position.x) > 27) n.o.position.x = -Math.sign(n.laju)*27; }
+  orbit.update();
+  renderer.render(scene,camera);
+}
+const muat = () => { camera.zoom = Math.min(1, camera.aspect*.95); camera.updateProjectionMatrix(); };   // skrin tegak: zum keluar
+muat(); renderer.setAnimationLoop(lukis);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);muat()});
+const hasil = await Promise.allSettled(jobs);
+hasil.filter(r => r.status==='rejected').forEach(r => console.error(r.reason));
+window.siap = hasil.filter(r => r.status==='fulfilled').length + '/' + hasil.length;
+</script>
