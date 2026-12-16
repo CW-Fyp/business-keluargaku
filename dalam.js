@@ -1,5 +1,6 @@
 // Dalam kedai: bilik 3D, senarai barang, beli dengan Royal Cash.
 import * as THREE from 'three';
+import {nilaiIkan} from './pancing.js';
 
 const KEDAI = {
   ibu:    {nama:'Air Tangan Ibu', lantai:0xb9b2a4, dinding:0xd9b98a},
@@ -98,6 +99,7 @@ export function buatKedai({model, rcEl}){
     model(k.tuan, 3.4,-.4, {tinggi:2.4, ibu:bilik});
   }
 
+  const nama = t => String(t).replace(/[^\p{L} ]/gu,'');
   function lukisPanel(){
     const k = KEDAI[id];
     let isi = `<header><b>${k.nama}</b><b>RC ${Number(simpan.rc)||0}</b><button id="keluar">Keluar</button></header>`;
@@ -106,11 +108,18 @@ export function buatKedai({model, rcEl}){
         const kurang = perlu.filter(n => !simpan.barang[n]), siap = simpan.siap[kid];
         return `<div class="baris"><span>${siap?'✅':'⬜'} ${t}<small>${siap?'Siap '+'★'.repeat(siap):kurang.length?'Perlu: '+kurang.map(n=>SEMUA[n]).join(', '):'Bahan cukup'}</small></span>${!siap&&!kurang.length?`<button data-k="${kid}">Buat</button>`:''}</div>`; }).join('');
       const stoknya = Object.entries(simpan.barang).filter(([n,j]) => j>0 && SEMUA[n]);
+      isi += '<h4>Dapur</h4>'+(simpan.tahap>1 ? '<button data-masak="buka">🍳 Buka kedai</button>' : '<p>Siapkan semua kerja untuk buka kedai.</p>')+'<button data-masak="latih">👩‍🍳 Latihan masak dengan Ibu</button>';
+      isi += `<p>Peti ikan: ${simpan.peti?.length||0} ekor</p>`;
       isi += '<h4>Stor</h4>'+(stoknya.length ? stoknya.map(([n,j]) => `<div class="baris"><span>${SEMUA[n]}</span><b>×${Number(j)||0}</b></div>`).join('') : '<p>Kosong. Beli barang di Legenda.</p>');
     } else {
       isi += `<p>"${k.ayat}"</p>`+k.barang.map(([n,nama,harga]) =>
         `<div class="baris"><span>${nama}<small>RC ${harga}${simpan.barang[n]?' · ada '+simpan.barang[n]:''}</small></span><button data-b="${n}" data-h="${harga}" ${harga>simpan.rc?'disabled':''}>Beli</button></div>`).join('');
-      if (id==='ahseng') isi += '<button data-mancing="1">🎣 Pergi memancing</button>';
+      if (id==='ahseng'){
+        isi += `<button data-mancing="1">🎣 Pergi memancing</button><h4>Peti ikan · ${Number(simpan.poin)||0} poin</h4>`;
+        const peti = simpan.peti??[];
+        isi += peti.length ? peti.map((f,i) => `<div class="baris"><span>${nama(f.nama)}<small>${Number(f.cm)||0} cm · ${Number(f.kg)||0} kg</small></span><button data-jual="${i}">RC ${nilaiIkan(f).rc}</button></div>`).join('')
+          +'<button data-jual="semua">Jual semua</button>' : '<p>Belum ada ikan untuk dijual.</p>';
+      }
     }
     const skrol = panel.scrollTop; panel.innerHTML = isi; panel.scrollTop = skrol;
   }
@@ -121,7 +130,10 @@ export function buatKedai({model, rcEl}){
   }
   panel.addEventListener('click', e => {
     if (e.target.id==='keluar') return api.keluar();
-    const {b,h,k,mancing} = e.target.dataset;
+    const {b,h,k,mancing,masak,jual} = e.target.dataset;
+    if (masak) return api.onMasak?.(masak==='latih');
+    if (jual){ const dijual = jual==='semua' ? simpan.peti.splice(0) : simpan.peti.splice(+jual,1);
+      dijual.forEach(f => simpan.rc += nilaiIkan(f).rc); tulis(); return lukisPanel(); }
     if (k) return api.onKerja?.(k);
     if (mancing) return api.onMancing?.();
     if (!b || simpan.rc < +h) return;

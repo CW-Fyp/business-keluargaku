@@ -37,6 +37,20 @@
   .tegang{height:14px;border-radius:8px;background:#06181b;overflow:hidden;margin:6px 0 2px} .tegang span{display:block;height:100%;width:0}
   .gegar{animation:gegar .15s infinite alternate;color:#ffd166} @keyframes gegar{to{margin-top:5px}}
   .polaroid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-2deg);background:#fffaf0;color:#222;padding:10px;border-radius:6px;box-shadow:0 10px 30px #0008;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:6px;max-height:96vh}
+  #hud .kiri{position:absolute;left:10px;bottom:10px;display:flex;flex-direction:column;gap:6px;pointer-events:auto;align-items:flex-start;max-height:calc(100vh - 70px);overflow:auto}
+  #hud .kiri button{margin:0;text-align:left} #hud .kiri small{background:#12343be6;border-radius:8px;padding:3px 8px}
+  #hud .kedua{margin-top:0;background:#12343be6}
+  #dapur{position:fixed;inset:0;z-index:4;pointer-events:none;font-size:13px}
+  #dapur button{pointer-events:auto}
+  #dapur .label{position:absolute;left:0;top:0;margin:0;padding:2px 7px 4px;font-size:11px;font-weight:700;background:#12343bdd;color:#fff;border:0;border-radius:8px;box-shadow:none;white-space:nowrap;overflow:hidden}
+  #dapur .label i,#dapur .kad i{position:absolute;left:0;bottom:0;height:3px;width:0}
+  #dapur .pesanan{position:absolute;left:8px;top:8px;display:flex;gap:8px}
+  #dapur .kad{position:relative;background:#fffaf0;color:#222;border-radius:10px;padding:5px 10px 8px;display:flex;flex-direction:column;align-items:center;overflow:hidden;min-width:96px} #dapur .kad span{font-size:20px}
+  #dapur .skor{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:#12343be6;border-radius:12px;padding:6px 14px;font-weight:700;white-space:nowrap}
+  #dapur .nota{position:absolute;left:50%;bottom:46px;transform:translateX(-50%);background:#f4a22d;color:#221;border-radius:10px;padding:5px 12px;font-weight:700;white-space:nowrap}
+  #dapur .tutupDapur{position:absolute;right:8px;bottom:8px;margin:0;font-size:12px;padding:6px 10px}
+  .drag{display:flex;align-items:center;gap:6px;background:#12343be6;border-radius:12px;padding:4px 8px}
+  .buku{transform:translate(-50%,-50%);width:min(430px,86vw);overflow:auto;align-items:stretch;font-size:13px}
   .polaroid img{width:min(360px,60vw);max-height:55vh;object-fit:cover} .polaroid b{color:#222}
   #senarai{position:fixed;right:10px;bottom:64px;display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:70vh;overflow:auto;background:#12343bf2;border-radius:14px;padding:10px}
   @media (max-width:640px), (max-height:500px){ #petua{display:none} .kad{padding:5px 10px;font-size:13px} button{padding:7px 12px;font-size:13px} }
@@ -76,6 +90,7 @@ import {buatKedai} from './dalam.js';
 import {buatPeta} from './laluan.js';
 import {buatLapisan} from './misi.js';
 import {buatPancing} from './pancing.js';
+import {buatDapur} from './dapur.js';
 import {KERJA} from './dalam.js';
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
@@ -561,11 +576,38 @@ const gerak = [];                                     // NPC dan kereta yang ber
 const jobs = [];
 for (const [w,x,z] of [['Worker',-60,12],['Suit',-25,20],['Casual_2',-12,4],['Farmer',-25,-20],['Suit',63,12],['Worker',99,4],['Casual_2',63,-29],['Farmer',-72,4],['Suit',99,43],['Worker',-40,-23]])
   jobs.push(model(`watak/${w}.gltf`, x,z, {tinggi:2.5}).then(o => pejalan.push({o, laluan:[], tunggu:Math.random()*4, laju:2.6})));
+async function penunggang(motor, watak){           // duduk atas motor; depan motor = -z
+  const g = await muatModel(`watak/${watak}.gltf`), o = salin(g.scene), t = {};
+  o.scale.multiplyScalar(2.3/ukur(o).y); o.rotation.y = Math.PI; o.getObjectByName('Pistol')?.removeFromParent(); motor.add(o);
+  o.traverse(m => { if (m.isBone) t[m.name.replace(/[._]/g,'')] = m; if (m.isMesh){ m.castShadow = true; m.frustumCulled = false; } });
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion(), w = new THREE.Quaternion(), arahDunia = new THREE.Quaternion();
+  motor.updateMatrixWorld(true);
+  o.getWorldQuaternion(arahDunia);
+  const halakan = (tulang, hujung, x,y,z) => {                      // pusing tulang supaya hujungnya menghala ke (x,y,z) watak
+    tulang.updateWorldMatrix(true,true);
+    tulang.getWorldPosition(a); b.copy(hujung()).sub(a).normalize();
+    q.setFromUnitVectors(b, new THREE.Vector3(x,y,z).normalize().applyQuaternion(arahDunia));
+    tulang.getWorldQuaternion(w); q.multiply(w); tulang.parent.getWorldQuaternion(w); tulang.quaternion.copy(w.invert().multiply(q));
+    tulang.updateWorldMatrix(false,true);
+  };
+  for (const [s,k] of [['L',1],['R',-1]]){
+    const atas = t['UpperLeg'+s], bawah = t['LowerLeg'+s], tapak = t['Foot'+s];
+    const ofset = bawah.worldToLocal(tapak.getWorldPosition(new THREE.Vector3()));   // tapak kaki tulang berasingan
+    halakan(atas, () => bawah.getWorldPosition(new THREE.Vector3()), .32*k,-.25,1);
+    halakan(bawah, () => bawah.localToWorld(ofset.clone()), .05*k,-1,.1);
+    tapak.position.copy(tapak.parent.worldToLocal(bawah.localToWorld(ofset.clone())));
+    halakan(t['UpperArm'+s], () => t['LowerArm'+s].getWorldPosition(new THREE.Vector3()), .22*k,-.55,.75);
+    halakan(t['LowerArm'+s], () => t['Wrist'+s].getWorldPosition(new THREE.Vector3()), -.05*k,-.2,1);
+  }
+  motor.updateMatrixWorld(true);
+  const pinggul = motor.worldToLocal(t.Hips.getWorldPosition(new THREE.Vector3()));
+  o.position.set(-pinggul.x, 1.12-pinggul.y, .22-pinggul.z);
+}
 // [z lorong, kelajuan, x mula, x tamat, kenderaan]
 for (const [z,v,min,max,jenis] of [[6.9,7,-160,200,['Car','Motorcycle','Car','Car']], [9.1,-7,-160,200,['Car','Car','Motorcycle','Car']],
   [-33,6,62,166,['Car','Motorcycle']], [-31,-6,62,166,['Car']], [41,-6,62,166,['Motorcycle','Car']]])
   jenis.forEach((f,i) => jobs.push(model(`kereta/${f}.glb`, min+(max-min)*(i+.3)/jenis.length, z,
-    {lebar:f==='Car'?4.6:2.2, ry:(f==='Car'?1:-1)*Math.sign(v)*Math.PI/2}).then(o => gerak.push({o, v, min, max}))));
+    {lebar:f==='Car'?4.6:2.7, ry:(f==='Car'?1:-1)*Math.sign(v)*Math.PI/2}).then(o => { gerak.push({o, v, min, max}); if (f!=='Car') return penunggang(o, ['Casual_2','Worker','Suit'][i%3]); })));
 jobs.push( model('kereta/Motorcycle.glb', 3.6,1.6, {lebar:2.1, ry:.8}),
   model('watak/Farmer.gltf', 9,1.1, {tinggi:2.5}),
   model('dapur/Table.glb', -.2,-4.6, {lebar:1.4}), model('dapur/Chair.glb', 1.4,-4.6, {tinggi:1, ry:-1.6}),
@@ -663,13 +705,18 @@ kedai.onKerja = async kid => {
 kedai.onMancing = async () => {
   kedai.keluar();
   await sekali('c_mancing',[['Ah Seng','Joran pakcik pinjamkan. Tapi ikan tu awak kena sentap sendiri!']]);
-  const umpan = ['udang','umpan'].find(u => simpan.barang[u]>0);
-  if (umpan) simpan.barang[umpan]--;
   orbit.enabled = false; document.body.classList.add('dalam');
-  const bintang = await pancing.mula(!!umpan, watakFail);
+  const bintang = await pancing.mula(watakFail);
   orbit.enabled = true; document.body.classList.remove('dalam');
-  if (bintang) beri(0,'ikan');
-  await ganjar(bintang, 8, 'ikan', 'seekor ikan lagi');
+};
+kedai.onMasak = async latih => {
+  kedai.keluar();
+  await sekali('c_masak',[['Ibu','Ketik barang, awak akan jalan dan buat sendiri. Ambil, potong, masak, letak atas pinggan, hantar ke kaunter.'],['Ibu','Jangan biar lauk atas api lama sangat, nanti hangus!']]);
+  orbit.enabled = false; document.body.classList.add('dalam');
+  const h = await dapur.mula(watakFail, {latih});
+  orbit.enabled = true; document.body.classList.remove('dalam');
+  await lapis.keputusan(h.bintang, `${h.sebab?h.sebab+' ':''}${h.hidang} hidangan dihantar${h.latih?' (latihan)':' · +RC '+h.rc}`);
+  masuk('ibu');
 };
 async function tolongAtuk(){
   await sekali('c_surau',[['Atuk','Malam Jumaat nanti ada jamuan. Tolong Atuk sapu surau ni, ya cu.']]);
@@ -695,7 +742,9 @@ function semakHantar(dt){
   } else if (!laluan.length && !Object.values(tekan).some(Boolean)) pergi(x,z);
 }
 
-const pancing = buatPancing({renderer, model, bahanAir:air, pokok:[kelapa, rimbun, semak]});
+const pancing = buatPancing({renderer, model, bahanAir:air, pokok:[kelapa, rimbun, semak], kedai});
+
+const dapur = buatDapur({renderer, model, kedai});
 
 // menu "Pergi ke"
 const TEMPAT = [['Air Tangan Ibu',0,0],['Rumah keluarga',-11,-1],['Ibu (hantar nasi)',...PINTU.hantar],['Surau (tolong Atuk)',14,-11.5],['Masjid Keladan',-48,-7],['Umpan Ah Seng',...PINTU.ahseng],
@@ -755,7 +804,7 @@ let mula;
 renderer.domElement.addEventListener('pointerdown', e => mula = e.isPrimary ? [e.clientX,e.clientY] : null);
 renderer.domElement.addEventListener('pointermove', e => { if (mula && Math.hypot(e.clientX-mula[0],e.clientY-mula[1])>8){ mula = null; ikut = false; } });
 renderer.domElement.addEventListener('pointerup', e => {
-  if (!mula || e.button || kedai.buka || lapis.buka) return; mula = null;
+  if (!mula || e.button || kedai.buka || lapis.buka || document.body.classList.contains('dalam')) return; mula = null;
   sinar.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1, 1-e.clientY/innerHeight*2), camera);
   if (sinar.ray.intersectPlane(lantai,titik)) pergi(titik.x,titik.z);
 });
@@ -806,6 +855,7 @@ function lukis(){
   gerakPejalan(dt);
   if (pemain) lukisPanduan(air.uniforms.t.value);
   if (pancing.aktif){ pancing.kemas(dt); renderer.render(pancing.scene, pancing.camera); return; }
+  if (dapur.aktif){ dapur.kemas(dt); renderer.render(dapur.scene, dapur.camera); return; }
   if (kedai.buka){ renderer.render(kedai.scene, kedai.camera); return; }
   if (pemain){
     if (!lapis.buka){ langkah(dt); semakHantar(dt); }
@@ -826,12 +876,12 @@ function lukis(){
   sun.target.position.copy(t); sun.position.set(t.x+30, 55, t.z+22);
   renderer.render(scene,camera);
 }
-const muat = () => { camera.aspect = innerWidth/innerHeight; camera.zoom = Math.min(1, camera.aspect+.35); camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); if (kedai.buka) kedai.saiz(); if (pancing.aktif) pancing.saiz(); };
+const muat = () => { camera.aspect = innerWidth/innerHeight; camera.zoom = Math.min(1, camera.aspect+.35); camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); if (kedai.buka) kedai.saiz(); if (pancing.aktif) pancing.saiz(); if (dapur.aktif) dapur.saiz(); };
 addEventListener('resize', muat); muat();
 renderer.setAnimationLoop(lukis);
 const hasil = await Promise.allSettled(jobs);
 hasil.filter(r => r.status==='rejected').forEach(r => console.error(r.reason));
 document.querySelector('#muat').textContent = 'Kampung Keladan dah sedia';
 window.siap = hasil.filter(r => r.status==='fulfilled').length + '/' + hasil.length;
-window.uji = {pancing, gerak, lapis, pejalan, get laluan(){return laluan}, pergi, masuk, kedai, get pemain(){return pemain}, orbit, camera, renderer};
+window.uji = {dapur, pancing, gerak, lapis, pejalan, get laluan(){return laluan}, pergi, masuk, kedai, get pemain(){return pemain}, orbit, camera, renderer};
 </script>
