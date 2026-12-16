@@ -76,6 +76,10 @@
   #dapur .pesanan{left:var(--kiri)!important} #dapur .tutupDapur{right:var(--kanan)!important}
   #dapur .nota{bottom:82px!important} #dapur .nota.petunjuk{bottom:46px!important;background:#fff;color:#12343b}
   #senarai{right:var(--kanan)!important}
+  #kerja{position:fixed;inset:0;z-index:4;pointer-events:none}
+  #kerja .arahan{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#fff;color:#12343b;border-radius:12px;padding:8px 14px;font-weight:700;width:max-content;max-width:64vw;text-align:center}
+  #kerja .nota{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);border-radius:10px;padding:6px 12px;font-weight:700;white-space:nowrap}
+  #kerja .henti{position:absolute;right:var(--kanan);bottom:var(--bawah);pointer-events:auto}
   @media (max-width:640px), (max-height:500px){ #petua{display:none} .kad{padding:5px 10px;font-size:13px} button{padding:7px 12px;font-size:13px} }
   @media (max-height:500px){ #mula{gap:9px} #mula h1{font-size:30px} #mula p{font-size:13px} }
   #pusing{position:fixed;inset:0;z-index:9;background:#0b2b30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
@@ -98,6 +102,7 @@
 <div id="mula">
   <h1>Bisnes Keluargaku</h1>
   <p>Ayah sakit. Kedai makan keluarga dah lama terbengkalai. Sekarang giliran awak hidupkan semula.</p>
+  <button id="sambung" class="besar" hidden></button>
   <input id="nama" maxlength="14" placeholder="Taip nama awak" autocomplete="off">
   <div style="display:flex;gap:14px"><button data-w="Lelaki">Main sebagai lelaki</button><button data-w="Perempuan">Main sebagai perempuan</button></div>
   <button id="pasang" class="kedua" hidden>⬇ Pasang game</button>
@@ -118,6 +123,7 @@ import {buatPeta} from './laluan.js';
 import {buatLapisan} from './misi.js';
 import {buatPancing} from './pancing.js';
 import {buatDapur} from './dapur.js';
+import {buatKerja} from './kerja3d.js';
 import {KERJA} from './dalam.js';
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
@@ -576,7 +582,12 @@ const pendar = (() => {
 
 // ---------- model siap: watak dan kenderaan ----------
 const loader = new GLTFLoader(), mixers = [], cache = {};
-const muatModel = p => cache[p] ??= loader.loadAsync('assets/'+p);
+const muatModel = p => cache[p] ??= loader.loadAsync('assets/'+p).catch(e => { delete cache[p]; throw e; });
+THREE.DefaultLoadingManager.onProgress = (url, siap, semua) => {
+  const teks = Math.round(siap/semua*100)+'%';
+  document.querySelector('#tunggu b').textContent = 'Memuatkan… '+teks;
+  if (!window.siap) document.querySelector('#muat').textContent = 'Sedang membina kampung… '+teks;
+};
 function ukur(o){                                    // model bertulang: ukur ikut tulang, bukan mesh mentah
   const kotak = new THREE.Box3(); o.updateMatrixWorld(true);
   o.traverse(m => { if (m.isSkinnedMesh){ m.computeBoundingBox(); kotak.union(m.boundingBox.clone().applyMatrix4(m.matrixWorld)); }
@@ -722,8 +733,8 @@ kedai.onKerja = async kid => {
   const [, nama, perlu, habis] = KERJA.find(k => k[0]===kid);
   let bintang;
   if (kid==='sapu'){ await sekali('c_sapu',[['Ayah','Habuk setahun ni. Sapu dulu sampai licin, baru orang nak duduk makan.']]); bintang = await lapis.sapu(nama); }
-  else if (kid==='dinding'){ await sekali('c_dinding',[['Zeti','Paku kena ketuk betul-betul. Jangan kena jari pula!']]); bintang = await lapis.tukul(nama); }
-  else if (kid==='lampu'){ await sekali('c_lampu',[['Ayah','Dulu lampu kedai ni paling terang satu Keladan.']]); bintang = await lapis.tukul(nama,'Pasang!'); }
+  else if (kid==='dinding'){ await sekali('c_dinding',[['Zeti','Paku kena ketuk betul-betul. Jangan kena jari pula!']]); bintang = await main3d('dinding'); }
+  else if (kid==='lampu'){ await sekali('c_lampu',[['Ayah','Dulu lampu kedai ni paling terang satu Keladan.']]); bintang = await main3d('lampu'); }
   else { await sekali('c_'+kid,[['Ibu', kid==='meja'?'Cantik meja baru ni. Susun elok-elok ya.':'Bahan cukup untuk nasi lemak. Simpan baik-baik.']]); bintang = 3; }
   if (bintang){
     simpan.siap[kid] = bintang;
@@ -742,7 +753,10 @@ kedai.onMasak = async latih => {
   kedai.keluar();
   await sekali('c_masak',[['Ibu','Ketik barang, awak akan jalan dan buat sendiri. Ambil, potong, masak, letak atas pinggan, hantar ke kaunter.'],['Ibu','Jangan biar lauk atas api lama sangat, nanti hangus!']]);
   orbit.enabled = false; document.body.classList.add('dalam');
-  const h = await dapur.mula(watakFail, {latih});
+  let h;
+  try { h = await dapur.mula(watakFail, {latih}); }
+  catch (e) { console.error(e); orbit.enabled = true; document.body.classList.remove('dalam');
+    await lapis.cerita([['Alamak','Dapur gagal dimuatkan. Semak internet, lepas tu cuba lagi.']]); return masuk('ibu'); }
   orbit.enabled = true; document.body.classList.remove('dalam');
   await lapis.keputusan(h.bintang, `${h.sebab?h.sebab+' ':''}${h.hidang} hidangan dihantar${h.latih?' (latihan)':' · +RC '+h.rc}`);
   masuk('ibu');
@@ -774,19 +788,30 @@ function semakHantar(dt){
 const pancing = buatPancing({renderer, model, bahanAir:air, pokok:[kelapa, rimbun, semak], kedai});
 
 const dapur = buatDapur({renderer, model, kedai});
+const kerja3d = buatKerja({renderer});
+async function main3d(jenis){
+  document.body.classList.add('dalam'); kedai.keluar(); orbit.enabled = false; document.body.classList.add('dalam');
+  const bintang = await kerja3d[jenis]();
+  orbit.enabled = true; masuk('ibu'); return bintang;
+}
 
 // ---------- petunjuk: apa nak buat seterusnya ----------
 const DIJUAL = {penyapu:['zeti',8],paku:['zeti',6],papan:['zeti',25],cat:['zeti',30],mentol:['zeti',7],meja:['aisyah',40],kerusi:['aisyah',15],
   beras:['paklong',14],santan:['paklong',4],telur:['paklong',12],bilis:['paklong',8],cili:['paklong',6],timun:['paklong',3],kacang:['paklong',5]};
+const kosKurang = k => KERJA.find(x => x[0]===k)[2].filter(n => !simpan.barang[n]).reduce((j,n) => j+DIJUAL[n][1], 0);
 function misiKini(){
   const kerja = KERJA.find(([k]) => !simpan.siap[k]);
   if (!kerja) return {teks:'Kedai dah siap! Masuk Air Tangan Ibu, buka kedai.', id:'ibu', masak:true};
-  const [k, tajuk, perlu] = kerja, kurang = perlu.find(n => !simpan.barang[n]);
-  if (!kurang) return {teks:`${tajuk}: masuk Air Tangan Ibu, tekan Buat.`, id:'ibu', k};
-  const [kedaiNya, harga] = DIJUAL[kurang];
-  if (simpan.rc<harga) return {teks:'Duit tak cukup. Tolong Atuk di surau.', id:'surau'};
-  return {teks:`Beli ${kurang} di ${kedai.nama(kedaiNya)} (RC ${harga}).`, id:kedaiNya, b:kurang};
+  const [k, tajuk] = kerja, kos = kosKurang(k);
+  if (simpan.rc<kos) return {teks:'Duit tak cukup. Tolong Atuk di surau.', id:'surau'};
+  return {teks:`${tajuk}: masuk Air Tangan Ibu, tekan ${kos?'Beli & buat':'Buat'}.`, id:'ibu', k};
 }
+kedai.kos = kosKurang;
+kedai.onBeliBuat = k => {
+  const kos = kosKurang(k); if (simpan.rc<kos) return;
+  simpan.rc -= kos; KERJA.find(x => x[0]===k)[2].forEach(n => { if (!simpan.barang[n]) simpan.barang[n] = 1; }); kedai.kemas();
+  kedai.onKerja(k);                                   // barang sampai, terus kerja
+};
 kedai.petunjuk = misiKini;
 kedai.onPergi = () => { const m = misiKini(); kedai.keluar(); pergi(...PINTU[m.id]); };
 let misiLama;
@@ -855,6 +880,11 @@ function gerakPejalan(dt){
 
 const isiNama = document.querySelector('#nama');
 isiNama.value = kedai.simpan.nama ?? '';
+const sambung = document.querySelector('#sambung');
+if (kedai.simpan.nama && kedai.simpan.jantina){
+  sambung.hidden = false; sambung.textContent = '▶ Sambung permainan: '+kedai.simpan.nama;
+  sambung.onclick = () => { sambung.disabled = true; document.querySelector(`#mula [data-w="${kedai.simpan.jantina==='Perempuan'?'Perempuan':'Lelaki'}"]`).click(); };
+}
 document.querySelectorAll('#mula [data-w]').forEach(b => b.onclick = async () => {
   const nama = isiNama.value.trim().slice(0,14);
   if (!nama){ isiNama.focus(); document.querySelector('#muat').textContent = 'Taip nama awak dulu.'; return; }
@@ -863,7 +893,7 @@ document.querySelectorAll('#mula [data-w]').forEach(b => b.onclick = async () =>
     document.documentElement.requestFullscreen?.().then(() => screen.orientation.lock?.('landscape')).catch(() => {});
   document.querySelectorAll('#mula [data-w]').forEach(x => x.disabled = true);
   document.querySelector('#muat').textContent = 'Memanggil '+nama+'…';
-  kedai.simpan.nama = nama; kedai.kemas();
+  kedai.simpan.nama = nama; kedai.simpan.jantina = b.dataset.w; kedai.kemas();
   watakFail = b.dataset.w==='Perempuan' ? 'watak/Zati.glb' : 'watak/Casual_Hoodie.gltf';
   pemain = await model(watakFail, 1,2.5, {tinggi:2.6});
   label(pemain, nama, '#ffd166');
@@ -909,11 +939,11 @@ function langkah(dt){
   const dx = depan.x*maju - depan.z*sisi, dz = depan.z*maju + depan.x*sisi, p0x = p.x, p0z = p.z;
   if (dx||dz){                                        // papan kekunci
     laluan = []; ikut = true;
-    const n = Math.hypot(dx,dz), j = 6.5*dt, ux = dx/n*j, uz = dz/n*j;
+    const n = Math.hypot(dx,dz), j = 10*dt, ux = dx/n*j, uz = dz/n*j;
     if (peta.boleh(p.x+ux,p.z+uz)){ p.x+=ux; p.z+=uz; } else if (peta.boleh(p.x+ux,p.z)) p.x+=ux; else if (peta.boleh(p.x,p.z+uz)) p.z+=uz;
     pusing(pemain, Math.atan2(dx,dz), dt);
     p.y = Math.abs(p.z-JAMBATAN)<4.2 ? tinggiJambatan(p.x) : 0;
-  } else if (laluan.length) susur(pemain, laluan, 6.5*dt, dt);
+  } else if (laluan.length) susur(pemain, laluan, 10*dt, dt);
   pemain.main(p.x!==p0x || p.z!==p0z ? 'Run' : 'Idle');
 }
 let kiraan = 0, masaKira = 0, tahapJimat = 0, lamaTunggu = 0;
@@ -930,7 +960,7 @@ function jimat(sebenar){                              // kalau tersekat-sekat, t
 function lukis(){
   const sebenar = jam.getDelta(), dt = Math.min(sebenar, .05);
   jimat(sebenar);
-  const kosong = document.body.classList.contains('dalam') && !kedai.buka && !pancing.aktif && !dapur.aktif && !lapis.buka;
+  const kosong = document.body.classList.contains('dalam') && !kedai.buka && !pancing.aktif && !dapur.aktif && !kerja3d.aktif && !lapis.buka;
   lamaTunggu = kosong ? lamaTunggu+sebenar : 0; document.querySelector('#tunggu').hidden = lamaTunggu<.6;
   air.uniforms.t.value += dt;
   kawanan.forEach(k => k(air.uniforms.t.value));
@@ -947,6 +977,7 @@ function lukis(){
   gerakPejalan(dt);
   if (pemain) lukisPanduan(air.uniforms.t.value);
   if (pancing.aktif){ pancing.kemas(dt); renderer.render(pancing.scene, pancing.camera); return; }
+  if (kerja3d.aktif){ kerja3d.kemas(dt); if (kerja3d.aktif){ renderer.render(kerja3d.scene, kerja3d.camera); return; } }
   if (dapur.aktif){ dapur.kemas(dt); renderer.render(dapur.scene, dapur.camera); return; }
   if (kedai.buka){ renderer.render(kedai.scene, kedai.camera); return; }
   if (pemain){
@@ -965,7 +996,7 @@ function lukis(){
   sun.target.position.copy(t); sun.position.set(t.x+30, 55, t.z+22);
   renderer.render(scene,camera);
 }
-const muat = () => { camera.aspect = innerWidth/innerHeight; camera.zoom = Math.min(1, camera.aspect+.35); camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); if (kedai.buka) kedai.saiz(); if (pancing.aktif) pancing.saiz(); if (dapur.aktif) dapur.saiz(); };
+const muat = () => { camera.aspect = innerWidth/innerHeight; camera.zoom = Math.min(1, camera.aspect+.35); camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); if (kedai.buka) kedai.saiz(); if (pancing.aktif) pancing.saiz(); if (dapur.aktif) dapur.saiz(); if (kerja3d.aktif) kerja3d.saiz(); };
 addEventListener('resize', muat); muat();
 renderer.setAnimationLoop(lukis);
 const hasil = await Promise.allSettled(jobs);
@@ -976,5 +1007,5 @@ if ('serviceWorker' in navigator && location.hostname!=='localhost') navigator.s
 const pasang = document.querySelector('#pasang'), terpasang = matchMedia('(display-mode:standalone), (display-mode:fullscreen)').matches || navigator.standalone;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); pasang.hidden = false; pasang.onclick = () => { e.prompt(); pasang.hidden = true; }; });
 document.querySelector('#iosPetua').hidden = terpasang || !/iPhone|iPad/.test(navigator.userAgent);
-window.uji = {misiKini, dapur, pancing, gerak, lapis, pejalan, get laluan(){return laluan}, pergi, masuk, kedai, get pemain(){return pemain}, orbit, camera, renderer};
+window.uji = {misiKini, kerja3d, dapur, pancing, gerak, lapis, pejalan, get laluan(){return laluan}, pergi, masuk, kedai, get pemain(){return pemain}, orbit, camera, renderer};
 </script>

@@ -59,16 +59,6 @@ export function buatLapisan(){
     return () => { if (sibuk) return; const kena = x>=kiri && x<=kiri+lebar; sibuk = true; lepas(250, () => { sibuk = false; baru(); }); selesai(kena); };
   }
 
-  // 2. tukul / pasang: enam cubaan
-  const tukul = (tajuk, kerja='Ketuk!') => new Promise(siap => {
-    const {info, medan} = rangka(tajuk, 'Tekan butang bila jarum masuk zon hijau.', () => { tutup(); siap(0); });
-    let cuba = 0, kena = 0;
-    const papar = t => info.textContent = `${t??''} ${kena}/6 kena · cubaan ${cuba}/6`;
-    const ketik = zon(medan, .9, .2, k => { if (cuba>=6) return; cuba++; if (k) kena++; papar(k?'Padu! ':'Tersasar. ');
-      if (cuba===6) lepas(600, () => { tutup(); siap(kena>=5?3:kena>=3?2:kena>=1?1:0); }); });
-    butang(kerja, ketik, medan).classList.add('besar'); papar();
-  });
-
   // keputusan
   const keputusan = (bintang, ganjaran) => new Promise(siap => {
     const k = kad(bintang ? 'Berjaya!' : 'Belum berjaya'); k.classList.add('cerita');
@@ -76,5 +66,5 @@ export function buatLapisan(){
     butang('Teruskan', () => { tutup(); siap(); }, k);
   });
 
-  return {cerita, sapu, tukul, keputusan, get buka(){ return !lapis.hidden; }};
+  return {cerita, sapu, keputusan, get buka(){ return !lapis.hidden; }};
 }

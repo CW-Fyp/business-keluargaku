@@ -310,8 +310,9 @@ export function buatDapur({renderer, model, kedai}){
     },
     async mula(fail, {latih=false}={}){
       if (!chef){
-        chef = await model(fail, 0,1.6, {tinggi:2.4, ibu:scene});
-        for (const f of ['watak/Suit.gltf','watak/Wanita.glb','watak/Farmer.gltf','watak/Adventurer.gltf']){ const o = await model(f, 12,0, {tinggi:2.4, ibu:scene}); o.visible = false; pelanggan.push(o); }
+        // pelanggan guna watak yang dah dimuatkan masa mula, jadi tak perlu muat turun lagi
+        const semua = await Promise.all([fail,'watak/Suit.gltf','watak/Wanita.glb','watak/Farmer.gltf','watak/Worker.gltf'].map((f,i) => model(f, i?12:0, i?0:1.6, {tinggi:2.4, ibu:scene})));
+        [chef, ...pelanggan] = semua; pelanggan.forEach(o => o.visible = false);
       }
       pelanggan.forEach(o => { o.visible = false; o.userData = {}; });
       chef.position.set(0,0,1.8); chef.rotation.y = 0;
