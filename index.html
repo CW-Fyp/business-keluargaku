@@ -12,14 +12,31 @@
   #mula h1{margin:0;font-size:clamp(30px,8vw,54px);color:#ffd166;text-shadow:0 4px 0 #0006}
   #mula p{margin:0;max-width:440px;line-height:1.5}
   [hidden]{display:none!important}
-  @media (max-width:640px){ #petua{display:none} }
+  #panel{position:fixed;z-index:3;top:0;right:0;bottom:0;width:min(330px,46vw);overflow:auto;background:#12343bf5;border-left:2px solid #ffffff30;padding:12px;box-sizing:border-box;touch-action:pan-y}
+  #panel header{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:18px}
+  #panel p{font-size:14px;line-height:1.45;opacity:.9} #panel h4{margin:14px 0 6px}
+  .baris{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#ffffff14;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:14px}
+  .baris small{display:block;opacity:.75} button:disabled{opacity:.4;cursor:default}
+  body.dalam .dunia{display:none!important}
+  #senarai{position:fixed;right:10px;bottom:64px;display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:70vh;overflow:auto;background:#12343bf2;border-radius:14px;padding:10px}
+  @media (max-width:640px), (max-height:500px){ #petua{display:none} .kad{padding:5px 10px;font-size:13px} button{padding:7px 12px;font-size:13px} }
+  @media (max-height:500px){ #mula{gap:9px} #mula h1{font-size:30px} #cakap{bottom:8px!important} }
+  #pusing{position:fixed;inset:0;z-index:9;background:#0b2b30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
+  #pusing span{font-size:64px}
+  @media (orientation:portrait) and (pointer:coarse){ #pusing{display:flex} }
 </style>
-<div class="kad" style="top:10px;left:10px"><b>Kampung Keladan</b><br><small id="tempat">Misi: Baiki Air Tangan Ibu</small></div>
-<div class="kad" style="top:10px;right:10px"><b>RC 250</b> &nbsp;Tahap 1</div>
-<div style="position:fixed;right:10px;bottom:10px;display:flex;gap:8px">
+<div class="kad dunia" style="top:10px;left:10px"><b>Kampung Keladan</b><br><small id="tempat">Misi: Baiki Air Tangan Ibu</small></div>
+<div class="kad" style="top:10px;right:10px"><b id="rc">RC 250</b> &nbsp;Tahap 1</div>
+<div id="alat" class="dunia" style="position:fixed;right:10px;bottom:10px;display:flex;gap:8px">
+  <button id="masuk" hidden></button>
+  <button id="peta">Pergi ke…</button>
   <button id="cari">Cari saya</button><button id="masa">Malam</button>
 </div>
-<div class="kad" id="petua" style="left:10px;bottom:10px;max-width:46vw"><small>Ketik tanah untuk berjalan. Seret untuk lihat sekeliling.</small></div>
+<div class="kad dunia" id="petua" style="left:10px;bottom:10px;max-width:46vw"><small>Ketik tanah atau tekan Pergi ke… dan ikut titik kuning.</small></div>
+<div class="kad dunia" id="cakap" hidden style="left:50%;bottom:70px;transform:translateX(-50%);width:min(420px,84vw);text-align:center"></div>
+<div id="senarai" class="dunia" hidden></div>
+<aside id="panel" hidden></aside>
+<div id="pusing"><span>📱↻</span><b>Pusingkan telefon awak</b><small>Game ni dimainkan secara landscape.</small></div>
 <div id="mula">
   <h1>Bisnes Keluargaku</h1>
   <p>Ayah sakit. Kedai makan keluarga dah lama terbengkalai. Sekarang giliran awak hidupkan semula.</p>
@@ -35,6 +52,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MapControls} from 'three/addons/controls/MapControls.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {clone as salin} from 'three/addons/utils/SkeletonUtils.js';
+import {buatKedai} from './dalam.js';
+import {buatPeta} from './laluan.js';
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
@@ -48,9 +67,9 @@ scene.background = new THREE.Color(0x9bd3ee);
 scene.fog = new THREE.Fog(0x9bd3ee, 90, 190);
 const camera = new THREE.PerspectiveCamera(34, innerWidth/innerHeight, 1, 400);
 const orbit = new MapControls(camera, renderer.domElement);
-camera.position.set(30,42,42); orbit.target.set(0,0,2);
+camera.position.set(21,30,31); orbit.target.set(0,0,2);
 // kamera sentiasa menunduk, jadi langit dan hujung dunia tak pernah nampak
-orbit.maxPolarAngle = .92; orbit.minPolarAngle = .35; orbit.minDistance = 22; orbit.maxDistance = 85;
+orbit.maxPolarAngle = .92; orbit.minPolarAngle = .35; orbit.minDistance = 18; orbit.maxDistance = 85;
 orbit.enableDamping = true; orbit.screenSpacePanning = false;
 
 const hemi = new THREE.HemisphereLight(0xe4f6ff, 0x5f8438, 1.5); scene.add(hemi);
@@ -81,6 +100,14 @@ const box = (w,h,d,c,x,y,z,rx,ry,rz) => letak(new THREE.BoxGeometry(w,h,d), c, x
 const cyl = (r1,r2,h,c,x,y,z,s=8) => letak(new THREE.CylinderGeometry(r1,r2,h,s), c, x,y,z);
 const bebola = (r,c,x,y,z) => letak(new THREE.IcosahedronGeometry(r,1), c, x,y,z);
 const halang = [];                                  // [x1,z1,x2,z2] kawasan tak boleh lalu / tanam
+function tiang(x,z,ry=0){                            // lampu jalan: tiang, lengan, tudung dan kaca
+  const lama = G; di(x,z,ry);
+  cyl(.2,.26,.4, 0x2f3b42, 0,.2,0); cyl(.07,.1,3.9, 0x2f3b42, 0,2.3,0);
+  box(.08,.08,.6, 0x2f3b42, 0,4.27,-.26, .35); box(.08,.08,.55, 0x2f3b42, 0,4.34,-.78, -.2);
+  letak(new THREE.ConeGeometry(.36,.26,8), 0x2f3b42, 0,4.34,-1.08);
+  cyl(.2,.13,.22, 0xfff1b0, 0,4.12,-1.08);
+  lampu.push([x-Math.sin(ry)*1.08, z-Math.cos(ry)*1.08]); G = lama;
+}
 const blok = (x,z,w,d) => halang.push([x-w/2,z-d/2,x+w/2,z+d/2]);
 const kena = (x,z,p=0) => halang.some(r => x>r[0]-p && x<r[2]+p && z>r[1]-p && z<r[3]+p);
 
@@ -89,7 +116,7 @@ function bumbung(w,h,d,c,y){
   letak(new THREE.ExtrudeGeometry(s,{depth:w,bevelEnabled:false}).rotateY(Math.PI/2).translate(-w/2,0,0), c, 0,y,0);
   box(w+.1,.12,.18, 0xe8e2d0, 0,y+h,0);
 }
-function tingkap(x,y,z){ box(.82,.92,.06, 0xf2ead3, x,y,z); box(.66,.76,.09, 0x2f7d6d, x,y,z); box(.05,.76,.11, 0xf2ead3, x,y,z); }
+function tingkap(x,y,z){ box(.82,.92,.06, 0xf2ead3, x,y,z); box(.66,.76,.09, 0x2f7d6e, x,y,z); box(.05,.76,.11, 0xf2ead3, x,y,z); }
 
 function papan(teks, x,y,z, lebar=5, latar='#1f5c57'){
   const c = document.createElement('canvas'); c.width=1024; c.height=200;
@@ -106,18 +133,19 @@ function papan(teks, x,y,z, lebar=5, latar='#1f5c57'){
 // ---------- bangunan ----------
 const DINDING = [0xf0c76e,0x7fc4c9,0xe9e1c8,0xd99a8b,0xa9c98a,0xc99a62];
 const ATAP = [0x9a4a3a,0x6b7680,0x3f7d5c,0xb5523b,0x8a5a3c,0x4a6f8f];
+const senaraiRumah = [];
 function rumah(x,z,ry=0, dinding=pilih(DINDING), atap=pilih(ATAP)){
   di(x,z,ry); blok(x,z,5.8,5.4);
   for (const px of [-2.2,0,2.2]) for (const pz of [-1.4,1.4]) cyl(.14,.18,1, 0x8a8f94, px,.5,pz);
   box(5,.2,3.4, 0x7a4a2b, 0,1.05,0); box(4.8,2,3.2, dinding, 0,2.15,0);
   bumbung(5.5,1.5,4.1, atap, 3.15);
   box(.95,1.55,.1, 0x6b3f24, 0,1.93,1.62); tingkap(-1.55,2.3,1.62); tingkap(1.55,2.3,1.62);
-  for (const s of [-2.42,2.42]){ box(.06,.92,.82, 0xf2ead3, s,2.3,0); box(.09,.76,.66, 0x2f7d6d, s,2.3,0); }
+  for (const s of [-2.42,2.42]){ box(.06,.92,.82, 0xf2ead3, s,2.3,0); box(.09,.76,.66, 0x2f7d6e, s,2.3,0); }
   box(3,.14,1.1, 0x9a6437, 0,1.07,2.15);
   for (const px of [-1.4,1.4]) box(.1,1.9,.1, 0xf2ead3, px,2.1,2.62);
   box(3.3,.1,1.4, atap, 0,3.02,2.2, .16);
   for (let i=0;i<4;i++) box(1.2,.16,.34, 0xb98a5a, 0,.93-i*.26,2.86+i*.3);
-  lampu.push([x,2.4,z]);
+  senaraiRumah.push([x,z,ry]);
 }
 function gerai(x,z,ry,warna){
   di(x,z,ry); blok(x,z,2.4,1.6);
@@ -136,7 +164,6 @@ function kedaiKeluarga(x,z){
   box(2.6,1,.7, 0x8a5530, -1.8,.65,-.6); box(2.8,.12,.9, 0xe4c28c, -1.8,1.2,-.6);
   for (let i=0;i<4;i++) box(.34,1.7,.06, 0x8a6a48, 1+i*.62,1.1+i%2*.2,-2.24, 0,0,(i-1.5)*.18);
   papan('AIR TANGAN IBU', x,2.85,z+3.15, 5.4);
-  lampu.push([x,2.4,z]);
 }
 function ruko(x,z,nama,warna,tingkat=2){             // rumah kedai bandar, depan ke +z
   di(x,z); blok(x,z,8,6.4);
@@ -146,7 +173,7 @@ function ruko(x,z,nama,warna,tingkat=2){             // rumah kedai bandar, depa
   for (let t=1;t<tingkat;t++) for (let i=-3;i<=3;i+=2){ box(1.2,1.3,.1, 0xf2ead3, i,2.9*t+1.6,3.02); box(1,1.1,.14, 0x5b86a6, i,2.9*t+1.6,3.02); }
   box(1.2,.6,1, 0xc7ccd1, 2.4,h+.65,-1.4);
   if (nama) papan(nama, x,3.1,z+4.25, 6.4, '#24344d');
-  lampu.push([x,1.6,z+3.4]);
+  box(1.3,1,1.3, 0x3f6f9a, -2.4,h+.85,-1.2); box(6.6,.1,.12, 0xfff1b0, 0,2.25,3.12);
 }
 function masjid(x,z){
   di(x,z); blok(x,z,17,13);
@@ -163,7 +190,6 @@ function masjid(x,z){
   cyl(.6,.6,1.6, 0xf7f3e6, 7,10.6,-4, 12);
   letak(new THREE.ConeGeometry(.9,2,12), 0xe0b43c, 7,12.4,-4);
   papan('MASJID KELADAN', x,.95,z+6.6, 5, '#1d6b4f');
-  lampu.push([x,3,z+4],[x+7,9.6,z-4]);
 }
 function surau(x,z){
   di(x,z); blok(x,z,7.6,6.4);
@@ -172,7 +198,6 @@ function surau(x,z){
   cyl(.5,.5,.5, 0xf7f3e6, 0,4.6,0); bebola(.6, 0xe0b43c, 0,5.15,0);
   for (const i of [-1.8,0,1.8]) box(.9,1.7,.1, 0x2f8f6b, i,1.2,1.53);
   papan('SURAU AL-AMIN', x,.8,z+3.1, 3.8, '#1d6b4f');
-  lampu.push([x,2,z+2]);
 }
 function sampan(x,z,ry,c){
   di(x,z,ry); box(1.3,.45,3.2, c, 0,.35,0); box(1,.1,2.6, 0x8a5530, 0,.62,0);
@@ -187,7 +212,7 @@ const JAMBATAN = 8;                                  // z jalan besar
   const g = new THREE.PlaneGeometry(800,800,160,160).rotateX(-Math.PI/2);
   const p = g.attributes.position, warna = [], c = new THREE.Color();
   for (let i=0;i<p.count;i++){
-    const x=p.getX(i), z=p.getZ(i), bandar = x>52 && x<118 && z>-52 && z<52;
+    const x=p.getX(i), z=p.getZ(i), bandar = x>57 && x<171 && z>-67 && z<75;
     const n = Math.sin(x*.11)*Math.cos(z*.09) + Math.sin((x+z)*.047);
     c.set(bandar ? 0xa9a89c : n>.6 ? 0x97c452 : n<-.6 ? 0x6fa83c : 0x83b946);
     c.offsetHSL(0,0,rand(-.015,.015)); warna.push(c.r,c.g,c.b);
@@ -227,12 +252,14 @@ const air = new THREE.ShaderMaterial({
     }`});
 { const m = new THREE.Mesh(reben(LEBAR, .04, -402, 402, sungaiX), air); scene.add(m); }
 
+const jalanRaya = [], batang = [];
 function jalan(x1,z1,x2,z2,l=4){
   G = new THREE.Matrix4();
   const dx=x2-x1, dz=z2-z1, p=Math.hypot(dx,dz), a=Math.atan2(-dz,dx), mx=(x1+x2)/2, mz=(z1+z2)/2;
   box(p,.06,l+1, 0xbfae8a, mx,.03,mz, 0,a); box(p,.08,l, 0x565d66, mx,.05,mz, 0,a);
   for (let d=2; d<p; d+=4) box(1.6,.02,.16, 0xf7f3e8, x1+dx*d/p, .1, z1+dz*d/p, 0,a);
   blok(mx,mz, Math.abs(dx)+l+1.5, Math.abs(dz)+l+1.5);
+  jalanRaya.push([Math.min(x1,x2)-l/2-.6, Math.min(z1,z2)-l/2-.6, Math.max(x1,x2)+l/2+.6, Math.max(z1,z2)+l/2+.6]);
 }
 jalan(-300,JAMBATAN,300,JAMBATAN, 4.6);
 jalan(-200,-26,sungaiX(-26)-LEBAR-2,-26, 3.4);
@@ -255,7 +282,7 @@ for (const x of [52,84,116]) jalan(x,-30,x,34);
 kedaiKeluarga(0,-4);
 rumah(-12,-5,.25, 0xf0c76e, 0x9a4a3a);               // rumah keluarga
 papan('RUMAH KELUARGA', -12,.75,-1, 2.8, '#6b3f24');
-for (const [x,z] of [[-22,-6],[-22,19],[-12,18],[4,19],[13,19],[-40,20],[-50,-4],[-62,1],[-74,-3],[-52,19],[-66,21],[-12,-35],[2,-36],[14,-34],[-40,-35],[-55,-34],[-70,-36],[-36,32],[-20,-52],[-37,50],[-82,18],[-90,-4]])
+for (const [x,z] of [[-22,-6],[-22,19],[-12,18],[4,19],[13,19],[-40,20],[-62,1],[-74,-3],[-52,19],[-66,21],[-12,-35],[2,-36],[14,-34],[-40,-35],[-55,-34],[-70,-36],[-36,32],[-20,-52],[-37,50],[-82,18],[-90,-4]])
   rumah(x+rand(-1,1), z+rand(-.6,.6), z>JAMBATAN&&z<30 || z<-30 ? (z<-30?0:Math.PI) : rand(-.3,.3));
 masjid(-48,-16);
 surau(14,-16);
@@ -270,15 +297,35 @@ gerai(9,2.5,-.2, 0xd8402f); gerai(-7,13.5,Math.PI, 0x2d7fc1); gerai(-44,3,0, 0x6
 }
 for (const z of [-60,-18,48,90]) sampan(sungaiX(z)+rand(-4,4), z, rand(-.4,.4), pilih([0xd8402f,0x2f9e55,0xf4a22d]));
 
-// ---------- bandar Legenda ----------
-ruko(61,-1,'PASAR PAK LONG',0xf0c76e,2); ruko(72,-1,'HARDWARE ZETI',0x7fc4c9,2);
-ruko(95,-1,'PERABOT AISYAH',0xd99a8b,2); ruko(107,-1,'',0xe9e1c8,3);
-ruko(64,-21,'LEGENDA MALL',0xc9b7e0,4); ruko(74,-21,'',0xa9c98a,3); ruko(96,-21,'BANK LEGENDA',0xb8c4d6,4); ruko(107,-21,'',0xf0c76e,3);
-ruko(61,22,'KLINIK',0xeaf4ea,2); ruko(72,22,'',0x7fc4c9,3); ruko(95,22,'PEJABAT',0xb8c4d6,4); ruko(107,22,'',0xd99a8b,2);
-ruko(61,-41,'',0xe9e1c8,3); ruko(76,-41,'',0xc99a62,4); ruko(100,-41,'',0x7fc4c9,3); ruko(65,44,'',0xf0c76e,2); ruko(98,44,'',0xa9c98a,3);
-for (let i=0;i<6;i++) gerai(58+i*4, 14.2, 0, pilih([0xd8402f,0x2d7fc1,0x6fae3a,0xf4a22d]));
-for (let x=56;x<=112;x+=8){ G = new THREE.Matrix4(); cyl(.08,.12,3.4, 0x3f454d, x,1.7,11.6); bebola(.28, 0xfff1b0, x,3.5,11.6); lampu.push([x,3.4,11.6]); }
-papan('SELAMAT DATANG KE LEGENDA', 47.5,2.6,13, 8, '#24344d');
+// ---------- bandar Legenda: grid jalan, kaki lima, bangunan sebaris ----------
+const BX=[60,96,132,168], BZ=[-64,-32,8,40,72], pokokBandar=[];
+for (const x of BX) jalan(x,-64,x,72);
+for (const z of BZ) if (z!==JAMBATAN) jalan(60,z,168,z);
+const NAMA = {'0,1':['PASAR PAK LONG','HARDWARE ZETI','KLINIK'], '1,1':['PERABOT AISYAH','BANK LEGENDA','PEJABAT'],
+  '0,0':['','LEGENDA MALL',''], '2,1':['SEKOLAH','',''], '0,2':['','PAWAGAM',''], '2,2':['','','HOTEL LEGENDA']};
+for (let i=0;i<3;i++) for (let j=0;j<4;j++){
+  const x0=BX[i]+3, x1=BX[i+1]-3, z0=BZ[j]+3, z1=BZ[j+1]-3, mx=(x0+x1)/2, mz=(z0+z1)/2, taman = i===1&&j===2;
+  G = new THREE.Matrix4();
+  box(x1-x0,.14,z1-z0, 0xc9c5b8, mx,.04,mz);
+  if (taman){
+    box(x1-x0-3,.04,z1-z0-3, 0x7fb84a, mx,.11,mz); box(x1-x0-3,.02,2, 0xe0d3ae, mx,.14,mz); box(2,.02,z1-z0-3, 0xe0d3ae, mx,.145,mz);
+    di(mx,mz); blok(mx,mz,6,6);
+    cyl(3,3.2,.6, 0xe6e1d5, 0,.4,0,18); cyl(2.6,2.6,.1, 0x4fc3d9, 0,.73,0,18); cyl(.35,.5,1.8, 0xe6e1d5, 0,1.4,0); cyl(1.1,.6,.3, 0xe6e1d5, 0,2.4,0,14); bebola(.35, 0x9be3f2, 0,2.85,0);
+    for (const dx of [-11,-6,6,11]) for (const dz of [-8,8]) pokokBandar.push([mx+dx,mz+dz,.8]);
+    for (const dx of [-6,6]){ di(mx+dx,mz+2.2); box(2,.14,.6, 0x9a6437, 0,.55,0); box(2,.6,.1, 0x9a6437, 0,.9,-.28); for (const d of [-.8,.8]) box(.14,.55,.5, 0x2f3b42, d,.27,0); }
+    papan('TAMAN LEGENDA', mx,1.1,z1-.6, 5, '#1d6b4f');
+  } else {
+    [0,1,2].forEach(k => {
+      const x = mx+(k-1)*9.6, nama = NAMA[i+','+j]?.[k] ?? '';
+      ruko(x, z1-5.6, nama, DINDING[(i*5+j*3+k)%DINDING.length], nama==='LEGENDA MALL'||nama==='HOTEL LEGENDA'?4:2+(k+j)%2);
+      if (j!==1 || k!==1) ruko(x, z0+4, '', DINDING[(i+j*5+k*3+2)%DINDING.length], 2+(i+k)%3);
+    });
+    for (const d of [-4.8,4.8]) pokokBandar.push([mx+d, z1-1.2, .5]);
+  }
+  for (const x of [x0+1.2,x1-1.2]) tiang(x, z1-1, Math.PI);
+}
+papan('SELAMAT DATANG KE LEGENDA', 56,2.8,13.8, 7.5, '#24344d');
+for (const d of [-2.6,2.6]){ G = new THREE.Matrix4(); cyl(.12,.12,2.4, 0x2f3b42, 56+d,1.2,13.7); }
 
 // ---------- sawah padi ----------
 const padi = [];
@@ -293,6 +340,45 @@ function sawah(x1,z1,x2,z2){
   blok((x1+x2)/2,(z1+z2)/2,x2-x1+1,z2-z1+1);
 }
 sawah(-92,30,-40,85); sawah(-22,32,17,87); sawah(-92,-92,-40,-48); sawah(-20,-100,6,-62); sawah(-150,32,-106,65);
+
+// ---------- halaman rumah ----------
+for (const [x,z,ry] of senaraiRumah){
+  di(x,z,ry);
+  box(1.3,.03,3.2, 0xcdb07e, 0,.015,4.9);                                   // laluan tanah
+  for (let i=-3.4;i<=3.4;i+=.85){ box(.12,.75,.1, 0xf2ead3, i,.38,-3); }     // pagar belakang
+  box(6.9,.08,.06, 0xf2ead3, 0,.55,-3);
+  for (const px of [-1.1,1.1]){ cyl(.22,.16,.32, 0xb5523b, px,.16,3.6); bebola(.26, pilih([0x3f8f3a,0xff7d9c,0xf4a22d]), px,.48,3.6); }
+  const r = rand();
+  if (r<.35){ for (const px of [3.4,5.4]) cyl(.05,.05,1.7, 0x8a8f94, px,.85,1); box(2,.03,.03, 0x444a52, 4.4,1.6,1);   // ampaian
+    for (let i=0;i<4;i++) box(.36,.55,.04, pilih([0xd8402f,0x2d7fc1,0xf7f3e8,0xf4a22d]), 3.7+i*.46,1.3,1); }
+  else if (r<.65){ cyl(.55,.55,1.1, 0x3f6f9a, 3.3,.55,-.8); cyl(.6,.6,.12, 0x2d5070, 3.3,1.16,-.8); }                   // tong air
+  else { box(1.8,.12,.9, 0x9a6437, 4,.55,.8); for (const px of [3.2,4.8]) box(.1,.55,.8, 0x7a4a2b, px,.27,.8); }         // pangkin
+}
+// lampu jalan kampung
+for (let x=-86;x<=20;x+=15) tiang(x,11.6);
+// ---------- sungai: batu dan daun teratai ----------
+G = new THREE.Matrix4();
+for (let z=-230; z<230; z+=4.5){
+  if (Math.abs(z-JAMBATAN)<8) continue;
+  const s = rand()>.5?1:-1, x = sungaiX(z)+s*(LEBAR-rand(.2,1.1));
+  if (rand()>.45) letak(new THREE.DodecahedronGeometry(rand(.25,.7),0), 0x8f948c, x,.05,z);
+  else for (let i=0;i<4;i++) cyl(.38,.38,.03, 0x3f9a4a, x+rand(-.9,.9),.07+i*.002,z+rand(-.9,.9));
+}
+// ---------- sawah: pondok dan orang-orang ----------
+for (const [x,z] of [[-39,57],[-39,-62],[18.8,58],[-58,87]]){
+  di(x,z); for (const px of [-.7,.7]) for (const pz of [-.6,.6]) cyl(.08,.08,1.8, 0x7a4a2b, px,.9,pz);
+  box(1.9,.14,1.7, 0x9a6437, 0,.6,0); bumbung(2.4,.8,2.2, 0xa8823f, 1.8);
+}
+for (const [x,z] of [[-70,52],[-55,66],[-4,50],[8,68],[-66,-66],[-8,-80]]){
+  di(x,z,rand(0,6)); cyl(.06,.06,1.9, 0x7a4a2b, 0,.95,0); box(1.5,.1,.1, 0x7a4a2b, 0,1.35,0);
+  box(.6,.7,.3, pilih([0xd8402f,0x2d7fc1]), 0,1.2,0); bebola(.24, 0xe4c28c, 0,1.8,0); letak(new THREE.ConeGeometry(.45,.3,8), 0xc99a35, 0,2.08,0);
+}
+// bukit jauh supaya pinggir dunia tak rata
+for (let i=0;i<46;i++){
+  const a = i/46*Math.PI*2, x = Math.cos(a)*rand(235,290), z = Math.sin(a)*rand(225,280);
+  if (Math.abs(x-sungaiX(z))<60) continue;
+  G = new THREE.Matrix4(); const g = new THREE.IcosahedronGeometry(rand(22,42),1); g.scale(1,.32,1); letak(g, pilih([0x5d9440,0x4f8638,0x6aa348]), x,-1,z);
+}
 
 // ---------- pokok, semak, bunga (beribu, guna instancing) ----------
 function satu(geos){ return mergeGeometries(geos.map(([g,c]) => {
@@ -329,7 +415,7 @@ const rumpun = satu([...Array(3)].map((_,i) => [new THREE.ConeGeometry(.12,.55,4
   const bebas = (x,z,p) => !kena(x,z,p) && Math.abs(x-sungaiX(z)) > LEBAR+3;
   for (let i=0;i<6500;i++){
     const x = rand(-230,230), z = rand(-230,230);
-    const bandar = x>48 && x<120 && z>-52 && z<52, dekat = Math.hypot(x+10,z) < 75;
+    const bandar = x>55 && x<173 && z>-69 && z<77, dekat = Math.hypot(x+10,z) < 75;
     if (bandar || !bebas(x,z,1.6)) continue;
     const r = rand(), k = dekat ? (r<.34?0:r<.56?1:r<.72?2:r<.88?3:4) : (r<.2?0:r<.9?1:3);
     if (dekat && rand()>.55) continue;
@@ -339,7 +425,8 @@ const rumpun = satu([...Array(3)].map((_,i) => [new THREE.ConeGeometry(.12,.55,4
     const x = sungaiX(z) + s*(LEBAR+rand(2.2,4.5));
     if (!kena(x,z,.6) && rand()>.3) jenis[pilih([3,3,0,2])].push([x,z,rand(.6,1),rand(.85,1.1)]);
   }
-  for (let x=56;x<=112;x+=5.5) jenis[1].push([x,4.2,.55,1]);      // pokok tepi jalan bandar
+  jenis[1].push(...pokokBandar.map(p => [...p,1]));               // pokok bandar, tersusun
+  batang.push(...jenis[0], ...jenis[1], ...jenis[2]);
   [kelapa,rimbun,pisang,semak,bunga].forEach((g,i) => tanam(g, jenis[i], i<3));
   const rumput = [];
   for (let i=0;i<2600;i++){ const x=rand(-90,30), z=rand(-55,55); if (bebas(x,z,.3)) rumput.push([x,z,rand(.6,1.1)]); }
@@ -354,19 +441,50 @@ const rumpun = satu([...Array(3)].map((_,i) => [new THREE.ConeGeometry(.12,.55,4
   tanam(g2, padi.filter(p=>p[2]).map(p=>[p[0],p[1]]), false);
 }
 
+// ---------- haiwan: ayam, itik, lembu, burung ----------
+const bulat = (r,c,x,y,z,sx=1,sy=1,sz=1) => [new THREE.IcosahedronGeometry(r,0).scale(sx,sy,sz).translate(x,y,z), c];
+const petak = (w,h,d,c,x,y,z) => [new THREE.BoxGeometry(w,h,d).translate(x,y,z), c];
+const kawanan = [];
+function kawan(geo, n, gerakKan){
+  const m = new THREE.InstancedMesh(geo, daun(), n); m.castShadow = true; m.frustumCulled = false; scene.add(m);
+  const data = [...Array(n)].map((_,i) => gerakKan.mula(i));
+  kawanan.push(t => { data.forEach((d,i) => { const [x,y,z,ry] = gerakKan.di(d,t); M.compose(V.set(x,y,z), Q.setFromEuler(E.set(0,ry,0)), S.set(1,1,1)); m.setMatrixAt(i,M); }); m.instanceMatrix.needsUpdate = true; });
+}
+kawan(satu([bulat(.28,0xf7f3e8,0,.36,0,1,1,1.25), bulat(.15,0xf7f3e8,0,.66,.3), petak(.07,.1,.07,0xd8402f,0,.82,.3), petak(.08,.06,.16,0xf4a22d,0,.65,.48),
+  petak(.04,.18,.04,0xf4a22d,-.09,.09,0), petak(.04,.18,.04,0xf4a22d,.09,.09,0)]), 26, {
+  mula: i => { const h = senaraiRumah[i%senaraiRumah.length]; return {x:h[0]+rand(-4,4), z:h[1]+rand(3.4,4.6)*(Math.cos(h[2])<0?-1:1), f:rand(0,6), r:rand(.5,1.4)}; },
+  di: (d,t) => { const a = t*.35+d.f; return [d.x+Math.cos(a)*d.r, Math.abs(Math.sin(t*5+d.f))*.05, d.z+Math.sin(a)*d.r, -a]; }});
+kawan(satu([bulat(.36,0xfff4c9,0,.2,0,1,.75,1.4), bulat(.18,0x2f6b4a,0,.52,.4), petak(.14,.06,.2,0xf4a22d,0,.5,.62)]), 16, {
+  mula: i => ({z:-60+i*8+rand(-3,3), s:rand(-4.5,4.5), f:rand(0,6)}),
+  di: (d,t) => { const z = d.z+Math.sin(t*.12+d.f)*6, v = Math.cos(t*.12+d.f); return [sungaiX(z)+d.s, .04+Math.sin(t*2+d.f)*.03, z, v>0?0:Math.PI]; }});
+kawan(satu([petak(.9,.8,1.6,0xf3efe4,0,1,0), petak(.92,.45,.6,0x5a3a28,0,1.15,-.25), petak(.55,.55,.55,0x5a3a28,0,1.35,1),
+  petak(.4,.26,.18,0xe7a9a0,0,1.2,1.34), ...[[-.3,-.6],[.3,-.6],[-.3,.6],[.3,.6]].map(([x,z]) => petak(.2,.6,.2,0x5a3a28,x,.3,z))]), 9, {
+  mula: i => ({x:[-35,-33,-30,23,22,-97,-99,-24,-34][i]+rand(-1,1), z:[44,51,66,27,21,40,52,-47,-70][i], f:rand(0,6)}),
+  di: (d,t) => [d.x, 0, d.z, d.f+Math.sin(t*.15+d.f)*.5]});
+kawan(satu([petak(1.3,.05,.28,0xffffff,0,0,0), petak(.12,.1,.5,0xe8e8e8,0,0,0)]), 14, {
+  mula: i => ({r:8+rand(0,26), f:rand(0,6), y:10+rand(0,6), cx:i<7?-20:45, cz:i<7?10:-10}),
+  di: (d,t) => { const a = t*.18+d.f; return [d.cx+Math.cos(a)*d.r, d.y+Math.sin(t*3+d.f)*.25, d.cz+Math.sin(a)*d.r, -a]; }});
+
 // gabung semua binaan
+const NYALA = [0x2f7d6e, 0x5b86a6, 0xfff1b0], menyala = [];
 for (const [warna, geos] of kumpul){
-  const m = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({color:warna, roughness:.95, flatShading:true, side:THREE.DoubleSide}));
+  const bahan = new THREE.MeshStandardMaterial({color:warna, roughness:.95, flatShading:true, side:THREE.DoubleSide});
+  if (NYALA.includes(warna)) menyala.push(bahan);
+  const m = new THREE.Mesh(mergeGeometries(geos), bahan);
   m.castShadow = m.receiveShadow = true; scene.add(m);
 }
-// lampu malam: tompok cahaya murah
+// lampu malam: lingkaran cahaya lembut di tanah + halo kecil pada kaca lampu
 const pendar = (() => {
-  const c = document.createElement('canvas'); c.width=c.height=64; const t=c.getContext('2d');
-  const g = t.createRadialGradient(32,32,0,32,32,32); g.addColorStop(0,'#ffe9a8ff'); g.addColorStop(.35,'#ffc85a77'); g.addColorStop(1,'#ffc85a00');
-  t.fillStyle=g; t.fillRect(0,0,64,64);
-  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lampu.flat(),3));
-  const p = new THREE.Points(geo, new THREE.PointsMaterial({map:new THREE.CanvasTexture(c), size:6, transparent:true, depthWrite:false, depthTest:false, blending:THREE.AdditiveBlending}));
-  p.visible = false; scene.add(p); return p;
+  const c = document.createElement('canvas'); c.width=c.height=128; const t=c.getContext('2d');
+  const g = t.createRadialGradient(64,64,0,64,64,64); g.addColorStop(0,'#ffffffff'); g.addColorStop(.4,'#ffffff66'); g.addColorStop(1,'#ffffff00');
+  t.fillStyle=g; t.fillRect(0,0,128,128);
+  const tex = new THREE.CanvasTexture(c), kumpulan = new THREE.Group();
+  const bahan = new THREE.MeshBasicMaterial({map:tex, color:0xffb845, opacity:.55, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending});
+  const tompok = new THREE.InstancedMesh(new THREE.PlaneGeometry(8,8).rotateX(-Math.PI/2), bahan, lampu.length);
+  lampu.forEach(([x,z],i) => tompok.setMatrixAt(i, M.makeTranslation(x,.16,z)));
+  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lampu.flatMap(([x,z]) => [x,4.1,z]),3));
+  kumpulan.add(tompok, new THREE.Points(geo, new THREE.PointsMaterial({map:tex, color:0xffe2a0, size:1.7, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending})));
+  kumpulan.visible = false; scene.add(kumpulan); return kumpulan;
 })();
 
 // ---------- model siap: watak dan kenderaan ----------
@@ -378,57 +496,138 @@ function ukur(o){                                    // model bertulang: ukur ik
     else if (m.isMesh){ m.geometry.computeBoundingBox(); kotak.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); } });
   return kotak.getSize(new THREE.Vector3());
 }
-async function model(path, x, z, {tinggi, lebar, ry=0} = {}){
+async function model(path, x, z, {tinggi, lebar, ry=0, ibu=scene} = {}){
   const g = await muatModel(path);
   const o = salin(g.scene), bungkus = new THREE.Group();
   const s = ukur(o);
   o.scale.multiplyScalar(tinggi ? tinggi/s.y : lebar/Math.max(s.x,s.z));
   o.traverse(m => { if (m.isMesh){ m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } });
-  bungkus.add(o); bungkus.position.set(x,0,z); bungkus.rotation.y = ry; scene.add(bungkus);
+  o.getObjectByName('Pistol')?.removeFromParent();   // watak 'Suit' bawa pistol
+  bungkus.add(o); bungkus.position.set(x,0,z); bungkus.rotation.y = ry; ibu.add(bungkus);
   const mixer = new THREE.AnimationMixer(o), aksi = {};
-  for (const n of ['Idle','Walk']){
+  for (const n of ['Idle','Walk','Run']){
     const c = g.animations.find(a => a.name.split('|').pop() === n); if (c) aksi[n] = mixer.clipAction(c);
   }
   let kini;
-  bungkus.main = n => { if (kini!==n && aksi[n]){ aksi[kini]?.fadeOut(.2); aksi[n].reset().fadeIn(.2).play(); kini = n; } };
+  bungkus.main = n => { if (!aksi[n]) n = 'Walk'; if (kini!==n && aksi[n]){ aksi[kini]?.fadeOut(.2); aksi[n].reset().fadeIn(.2).play(); kini = n; } };
   bungkus.main('Idle'); mixers.push(mixer);
   return bungkus;
 }
 const tinggiJambatan = x => Math.abs(x-sungaiX(JAMBATAN)) < LEBAR+4 ? .2 : .08;
 const gerak = [];                                     // NPC dan kereta yang berulang-alik
 const jobs = [];
-for (const [w,x,z,v] of [['Worker',-60,5.4,1.5],['Suit',-20,10.6,-1.4],['Casual_2',20,5.4,1.3],['Farmer',-80,10.6,1.1],['Suit',60,5.4,-1.5],['Worker',90,11,1.2]])
-  jobs.push(model(`watak/${w}.gltf`, x,z, {tinggi:2, ry:Math.sign(v)*Math.PI/2}).then(o => { o.main('Walk'); gerak.push({o, v, min:-90, max:112}); }));
-for (const [f,x,z,v] of [['Car',-90,9.2,7],['Car',60,6.8,-6],['Motorcycle',-30,9,9],['Car',140,6.8,-8],['Motorcycle',20,6.8,-5]])
-  jobs.push(model(`kereta/${f}.glb`, x,z, {lebar:f==='Car'?4.6:2.2, ry:v>0?Math.PI/2:-Math.PI/2}).then(o => gerak.push({o, v, min:-160, max:180})));
-jobs.push(model('kereta/Car.glb', 66,13, {lebar:4.6, ry:1.57}), model('kereta/Motorcycle.glb', 3.6,1.6, {lebar:2.1, ry:.8}),
-  model('watak/Farmer.gltf', 9,1.1, {tinggi:2}), model('watak/Casual_2.gltf', 62,3.2, {tinggi:2}),
+for (const [w,x,z] of [['Worker',-60,8],['Suit',-28,20],['Casual_2',-12,8],['Farmer',-28,-20],['Suit',60,8],['Worker',96,8],['Casual_2',60,-32],['Farmer',-72,8],['Suit',96,40],['Worker',-40,-26]])
+  jobs.push(model(`watak/${w}.gltf`, x,z, {tinggi:2.5}).then(o => pejalan.push({o, laluan:[], tunggu:Math.random()*4, laju:2.6})));
+for (const [f,x,z,v] of [['Car',-90,6.9,7],['Car',60,9.1,-6],['Motorcycle',-30,6.6,9],['Car',140,9.1,-8],['Car',70,-33,6],['Car',150,41,-6],['Motorcycle',90,41.3,-7],['Car',120,-31,-7],['Motorcycle',20,9.4,-5]])
+  jobs.push(model(`kereta/${f}.glb`, x,z, {lebar:f==='Car'?4.6:2.2, ry:v>0?Math.PI/2:-Math.PI/2}).then(o => gerak.push({o, v, min: z<0||z>20 ? 62 : -160, max: z<0||z>20 ? 166 : 200})));
+jobs.push( model('kereta/Motorcycle.glb', 3.6,1.6, {lebar:2.1, ry:.8}),
+  model('watak/Farmer.gltf', 9,1.1, {tinggi:2.5}),
   model('dapur/Table.glb', -.2,-4.6, {lebar:1.4}), model('dapur/Chair.glb', 1.4,-4.6, {tinggi:1, ry:-1.6}),
   model('dapur/Crate.glb', 4.8,-.6, {tinggi:.7, ry:.4}), model('dapur/Crate.glb', 5.5,.3, {tinggi:.5, ry:-.3}));
 
-let pemain, laluan = [], ikut = false;
-function bolehLalu(x,z){
-  if (Math.abs(x)>130 || Math.abs(z)>110) return false;
-  if (Math.abs(x-sungaiX(z)) < LEBAR+.3 && Math.abs(z-JAMBATAN) > 2.4) return false;
-  return !halang.some(r => r.bina && x>r[0] && x<r[2] && z>r[1] && z<r[3]);
+function label(o, nama, warna='#fff'){
+  const c = document.createElement('canvas'); c.width=256; c.height=64; const t=c.getContext('2d');
+  t.font='bold 40px system-ui'; t.textAlign='center'; t.lineWidth=8; t.strokeStyle='#123'; t.fillStyle=warna;
+  t.strokeText(nama,128,46); t.fillText(nama,128,46);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c), depthTest:false}));
+  s.scale.set(3,.75,1); s.position.y = 3.35; o.add(s);
 }
-// jalan dan sawah boleh dilalui; hanya binaan yang menghalang
-halang.forEach(r => { const w=r[2]-r[0], d=r[3]-r[1]; r.bina = w<20 && d<20 && !(w<=6.5 && d>14); });
+const npc = [];
+for (const [nama,fail,x,z,ayat] of [
+  ['Ibu','watak/Ibu.glb', -9.6,-1, 'Balik makan dulu nak. Nanti Ibu ajar resipi nasi lemak.'],
+  ['Atuk','watak/Farmer.gltf', 11.5,-11.8, 'Surau ni kena bersihkan sebelum jamuan. Boleh tolong Atuk?'],
+  ['Pak Long','watak/Casual_2.gltf', 68.5,3, 'Sayur, ikan, ayam, semua segar pagi ni!'],
+  ['Zeti','watak/Wanita.glb', 78,3, 'Nak baiki kedai? Paku, cat, papan, semua ada.'],
+  ['Aisyah','watak/Wanita.glb', 104.5,3, 'Meja kerusi baru sampai. Cantik untuk kedai awak.'],
+  ['Ah Seng','watak/Worker.gltf', sungaiX(30)-LEBAR-3,30.4, 'Ikan tengah galak makan. Nak umpan tak?']])
+  jobs.push(model(fail, x,z, {tinggi:2.5}).then(o => { label(o,nama); npc.push({o,nama,ayat}); }));
+
+let pemain, laluan = [], ikut = false;
+const kedai = buatKedai({model, rcEl:document.querySelector('#rc')});
+const PINTU = {ibu:[0,-.6], paklong:[68.5,3.4], zeti:[78,3.4], aisyah:[104.5,3.4], ahseng:[sungaiX(30)-LEBAR-3,30.4]};
+let depanPintu = null;
+const btnMasuk = document.querySelector('#masuk');
+function masuk(id){ laluan = []; pemain?.main('Idle'); kedai.masuk(id); orbit.enabled = false; document.body.classList.add('dalam'); }
+kedai.onKeluar = () => { orbit.enabled = true; document.body.classList.remove('dalam'); };
+btnMasuk.onclick = () => depanPintu && masuk(depanPintu);
+// hanya binaan dan batang pokok yang menghalang; jalan raya paling murah, jadi laluan ikut jalan
+const bangunan = halang.filter(r => { const w=r[2]-r[0], d=r[3]-r[1]; return w<20 && d<20 && !(w<=6.5 && d>14); });
+const pokokSel = new Set(batang.map(p => Math.round(p[0])+','+Math.round(p[1])));
+const dalamPetak = (r,x,z,p=0) => x>r[0]-p && x<r[2]+p && z>r[1]-p && z<r[3]+p;
+const peta = buatPeta((x,z) => {
+  if (Math.abs(z-JAMBATAN)<=2.4 && Math.abs(x-sungaiX(z))<LEBAR+5) return 1;       // jambatan
+  if (Math.abs(x-sungaiX(z)) < LEBAR+.6) return 0;
+  if (bangunan.some(r => dalamPetak(r,x,z,.3))) return 0;
+  if (jalanRaya.some(r => dalamPetak(r,x,z))) return 1;
+  return pokokSel.has(x+','+z) ? 0 : 3;
+});
+
+// garisan panduan dan tanda destinasi
+const panduan = new THREE.InstancedMesh(new THREE.CircleGeometry(.28,10).rotateX(-Math.PI/2),
+  new THREE.MeshBasicMaterial({color:0xffd166, depthTest:false, transparent:true, opacity:.9}), 400);
+panduan.frustumCulled = false; panduan.count = 0; panduan.renderOrder = 2; scene.add(panduan);
+const tanda = new THREE.Mesh(new THREE.RingGeometry(.8,1.15,28).rotateX(-Math.PI/2), panduan.material);
+tanda.visible = false; tanda.renderOrder = 2; scene.add(tanda);
+function lukisPanduan(t){
+  let n = 0, x = pemain.position.x, z = pemain.position.z, baki = 1.4 - (t*2)%1.4;
+  for (const [a,b] of laluan){
+    const d = Math.hypot(a-x,b-z);
+    while (baki<d && n<400){ panduan.setMatrixAt(n++, M.makeTranslation(x+(a-x)*baki/d, .3, z+(b-z)*baki/d)); baki += 1.4; }
+    baki -= d; x = a; z = b;
+  }
+  panduan.count = n; panduan.instanceMatrix.needsUpdate = true;
+  tanda.visible = laluan.length>0; if (tanda.visible) tanda.position.set(x,.3,z);
+}
 function pergi(x,z){
   if (!pemain) return;
-  const a = pemain.position.x < sungaiX(pemain.position.z), b = x < sungaiX(z);
-  laluan = [];
-  if (a!==b){ const bx = sungaiX(JAMBATAN), s = a?-1:1; laluan.push([bx+s*(LEBAR+3),JAMBATAN],[bx-s*(LEBAR+3),JAMBATAN]); }
-  laluan.push([x,z]); ikut = true;
+  laluan = peta.cari(pemain.position.x, pemain.position.z, x, z); ikut = true;
 }
+
+// menu "Pergi ke"
+const TEMPAT = [['Air Tangan Ibu',0,0],['Rumah keluarga',-11,-1],['Surau Al-Amin',14,-11.5],['Masjid Keladan',-48,-7],['Umpan Ah Seng',...PINTU.ahseng],
+  ['Pasar Pak Long',...PINTU.paklong],['Hardware Zeti',...PINTU.zeti],['Perabot Aisyah',...PINTU.aisyah],['Taman Legenda',114,26]];
+const senarai = document.querySelector('#senarai');
+for (const [nama,x,z] of TEMPAT){
+  const b = document.createElement('button'); b.textContent = nama;
+  b.onclick = () => { senarai.hidden = true; pergi(x,z); };
+  senarai.append(b);
+}
+document.querySelector('#peta').onclick = () => senarai.hidden = !senarai.hidden;
+
+// NPC berulang-alik antara rumah, surau dan kedai, ikut jalan
+const pejalan = [];
+const persinggahan = [...senaraiRumah.map(([x,z,ry]) => [x+Math.sin(ry)*4.8, z+Math.cos(ry)*4.8]), ...TEMPAT.map(t => [t[1],t[2]])];
+const pusing = (o,sudut,dt) => { let b = sudut-o.rotation.y; b = Math.atan2(Math.sin(b),Math.cos(b)); o.rotation.y += b*Math.min(1,10*dt); };
+function susur(o, senaraiTitik, jarak, dt){           // maju ikut titik; pulangkan arah
+  let arah = null;
+  while (jarak>0 && senaraiTitik.length){
+    const dx = senaraiTitik[0][0]-o.position.x, dz = senaraiTitik[0][1]-o.position.z, d = Math.hypot(dx,dz);
+    if (d>1e-4) arah = Math.atan2(dx,dz);
+    if (d<=jarak){ o.position.x += dx; o.position.z += dz; jarak -= d; senaraiTitik.shift(); }
+    else { o.position.x += dx/d*jarak; o.position.z += dz/d*jarak; jarak = 0; }
+  }
+  if (arah!==null) pusing(o,arah,dt);
+  o.position.y = Math.abs(o.position.z-JAMBATAN)<2.8 ? tinggiJambatan(o.position.x) : 0;
+}
+function gerakPejalan(dt){
+  let sudahCari = false;                              // satu carian setiap bingkai sahaja
+  for (const n of pejalan){
+    if (n.laluan.length){ n.o.main('Walk'); susur(n.o, n.laluan, n.laju*dt, dt); continue; }
+    n.o.main('Idle'); n.tunggu -= dt;
+    if (n.tunggu<0 && !sudahCari){
+      sudahCari = true; n.tunggu = 2+Math.random()*5;
+      const [x,z] = persinggahan[Math.floor(Math.random()*persinggahan.length)];
+      if (Math.abs(x-n.o.position.x) < 90) n.laluan = peta.cari(n.o.position.x, n.o.position.z, x, z);
+    }
+  }
+}
+
 document.querySelectorAll('#mula button').forEach(b => b.onclick = async () => {
+  if (matchMedia('(pointer:coarse)').matches)       // Android: skrin penuh dan kunci landscape
+    document.documentElement.requestFullscreen?.().then(() => screen.orientation.lock?.('landscape')).catch(() => {});
   document.querySelector('#muat').textContent = 'Memanggil '+b.dataset.w+'…';
-  pemain = await model(b.dataset.w==='Zati' ? 'watak/Zati.glb' : 'watak/Casual_Hoodie.gltf', 1,2.5, {tinggi:2.1});
-  const c = document.createElement('canvas'); c.width=256; c.height=64; const t=c.getContext('2d');
-  t.font='bold 40px system-ui'; t.textAlign='center'; t.lineWidth=8; t.strokeStyle='#123'; t.fillStyle='#ffd166';
-  t.strokeText(b.dataset.w,128,46); t.fillText(b.dataset.w,128,46);
-  const label = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c), depthTest:false}));
-  label.scale.set(3,.75,1); label.position.y = 2.9; pemain.add(label);
+  pemain = await model(b.dataset.w==='Zati' ? 'watak/Zati.glb' : 'watak/Casual_Hoodie.gltf', 1,2.5, {tinggi:2.6});
+  label(pemain, b.dataset.w, '#ffd166');
   document.querySelector('#mula').hidden = true; ikut = true;
 });
 
@@ -438,7 +637,7 @@ let mula;
 renderer.domElement.addEventListener('pointerdown', e => mula = e.isPrimary ? [e.clientX,e.clientY] : null);
 renderer.domElement.addEventListener('pointermove', e => { if (mula && Math.hypot(e.clientX-mula[0],e.clientY-mula[1])>8){ mula = null; ikut = false; } });
 renderer.domElement.addEventListener('pointerup', e => {
-  if (!mula || e.button) return; mula = null;
+  if (!mula || e.button || kedai.buka) return; mula = null;
   sinar.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1, 1-e.clientY/innerHeight*2), camera);
   if (sinar.ray.intersectPlane(lantai,titik)) pergi(titik.x,titik.z);
 });
@@ -453,6 +652,7 @@ document.querySelector('#masa').onclick = e => {
   sun.intensity = malam?.75:2.3; sun.color.set(malam?0x9db4ff:0xfff0cf);
   scene.background.set(malam?0x0d1b33:0x9bd3ee); scene.fog.color.copy(scene.background);
   air.uniforms.gelap.value = malam?.5:1; pendar.visible = malam;
+  menyala.forEach(b => { b.emissive.set(malam?0xffc45e:0x000000); b.emissiveIntensity = .9; });
 };
 
 const jam = new THREE.Clock(), depan = new THREE.Vector3(), beza = new THREE.Vector3();
@@ -461,47 +661,56 @@ function langkah(dt){
   camera.getWorldDirection(depan); depan.y=0; depan.normalize();
   const maju = (tekan.KeyW||tekan.ArrowUp?1:0)-(tekan.KeyS||tekan.ArrowDown?1:0);
   const sisi = (tekan.KeyD||tekan.ArrowRight?1:0)-(tekan.KeyA||tekan.ArrowLeft?1:0);
-  let dx = depan.x*maju - depan.z*sisi, dz = depan.z*maju + depan.x*sisi;
-  if (dx||dz){ laluan = []; ikut = true; }
-  else if (laluan.length){
-    dx = laluan[0][0]-p.x; dz = laluan[0][1]-p.z;
-    if (Math.hypot(dx,dz)<.3){ laluan.shift(); return; }
-  } else { pemain.main('Idle'); return; }
-  const n = Math.hypot(dx,dz), j = Math.min(7*dt, laluan.length?n:9); dx*=j/n; dz*=j/n;
-  if (bolehLalu(p.x+dx,p.z+dz)){ p.x+=dx; p.z+=dz; }
-  else if (bolehLalu(p.x+dx,p.z)) p.x+=dx;
-  else if (bolehLalu(p.x,p.z+dz)) p.z+=dz;
-  else { laluan = []; pemain.main('Idle'); return; }
-  pemain.rotation.y = Math.atan2(dx,dz); pemain.main('Walk');
-  p.y = Math.abs(p.z-JAMBATAN)<2.6 ? tinggiJambatan(p.x) : 0;
+  const dx = depan.x*maju - depan.z*sisi, dz = depan.z*maju + depan.x*sisi, p0x = p.x, p0z = p.z;
+  if (dx||dz){                                        // papan kekunci
+    laluan = []; ikut = true;
+    const n = Math.hypot(dx,dz), j = 6.5*dt, ux = dx/n*j, uz = dz/n*j;
+    if (peta.boleh(p.x+ux,p.z+uz)){ p.x+=ux; p.z+=uz; } else if (peta.boleh(p.x+ux,p.z)) p.x+=ux; else if (peta.boleh(p.x,p.z+uz)) p.z+=uz;
+    pusing(pemain, Math.atan2(dx,dz), dt);
+    p.y = Math.abs(p.z-JAMBATAN)<2.8 ? tinggiJambatan(p.x) : 0;
+  } else if (laluan.length) susur(pemain, laluan, 6.5*dt, dt);
+  pemain.main(p.x!==p0x || p.z!==p0z ? 'Run' : 'Idle');
 }
 function lukis(){
   const dt = Math.min(jam.getDelta(), .05);
   air.uniforms.t.value += dt;
+  kawanan.forEach(k => k(air.uniforms.t.value));
   mixers.forEach(m => m.update(dt));
+  const orang = [...pejalan.map(n => n.o), ...(pemain?[pemain]:[])];
   for (const n of gerak){
-    const p = n.o.position; p.x += n.v*dt; if (p.x>n.max) p.x=n.min; if (p.x<n.min) p.x=n.max;
+    const p = n.o.position;
+    if (orang.some(o => { const d = (o.position.x-p.x)*Math.sign(n.v); return d>0 && d<5 && Math.abs(o.position.z-p.z)<1.4; })) continue;
+    p.x += n.v*dt; if (p.x>n.max) p.x=n.min; if (p.x<n.min) p.x=n.max;
     p.y = tinggiJambatan(p.x);
   }
+  gerakPejalan(dt);
+  if (pemain) lukisPanduan(air.uniforms.t.value);
+  if (kedai.buka){ renderer.render(kedai.scene, kedai.camera); return; }
   if (pemain){
     langkah(dt);
+    depanPintu = Object.keys(PINTU).find(k => Math.hypot(pemain.position.x-PINTU[k][0], pemain.position.z-PINTU[k][1]) < 4.5) ?? null;
+    btnMasuk.hidden = !depanPintu; if (depanPintu) btnMasuk.textContent = 'Masuk '+kedai.nama(depanPintu);
+    const dekat = npc.find(n => n.o.position.distanceTo(pemain.position) < 4.5), kotak = document.querySelector('#cakap');
+    if (dekat){ dekat.o.rotation.y = Math.atan2(pemain.position.x-dekat.o.position.x, pemain.position.z-dekat.o.position.z);
+      kotak.innerHTML = `<b>${dekat.nama}</b><br>${dekat.ayat}`; }
+    kotak.hidden = !dekat;
     if (ikut){ beza.copy(pemain.position).sub(orbit.target).setY(0).multiplyScalar(Math.min(1,4*dt)); orbit.target.add(beza); camera.position.add(beza); }
     document.querySelector('#tempat').textContent = pemain.position.x > sungaiX(pemain.position.z) ? 'Kini di bandar Legenda' : 'Misi: Baiki Air Tangan Ibu';
   }
   orbit.update();
   // hadkan seretan supaya hujung dunia tak pernah nampak
   const t = orbit.target;
-  beza.set(THREE.MathUtils.clamp(t.x,-140,140)-t.x, -t.y, THREE.MathUtils.clamp(t.z,-130,130)-t.z);
+  beza.set(THREE.MathUtils.clamp(t.x,-140,175)-t.x, -t.y, THREE.MathUtils.clamp(t.z,-130,130)-t.z);
   t.add(beza); camera.position.add(beza);
   sun.target.position.copy(t); sun.position.set(t.x+30, 55, t.z+22);
   renderer.render(scene,camera);
 }
-const muat = () => { camera.aspect = innerWidth/innerHeight; camera.zoom = Math.min(1, camera.aspect+.35); camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); };
+const muat = () => { camera.aspect = innerWidth/innerHeight; camera.zoom = Math.min(1, camera.aspect+.35); camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); if (kedai.buka) kedai.saiz(); };
 addEventListener('resize', muat); muat();
 renderer.setAnimationLoop(lukis);
 const hasil = await Promise.allSettled(jobs);
 hasil.filter(r => r.status==='rejected').forEach(r => console.error(r.reason));
 document.querySelector('#muat').textContent = 'Kampung Keladan dah sedia';
 window.siap = hasil.filter(r => r.status==='fulfilled').length + '/' + hasil.length;
-window.uji = {pergi, get pemain(){return pemain}, orbit, camera, renderer};
+window.uji = {pejalan, get laluan(){return laluan}, pergi, masuk, kedai, get pemain(){return pemain}, orbit, camera, renderer};
 </script>
